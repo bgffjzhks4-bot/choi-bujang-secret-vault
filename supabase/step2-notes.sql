@@ -17,6 +17,11 @@ alter table public.notes enable row level security;
 -- 공개 역할의 테이블 권한도 거둡니다. 서버 전용 키(service role)만 읽을 수 있습니다.
 revoke all on table public.notes from anon, authenticated;
 
+-- 프로젝트를 만들 때 'Grant API access to new tables automatically'를 끄면 서버 역할에도 권한이 없습니다.
+-- 서버 함수(서버 전용 키 = service_role)만 읽을 수 있도록 읽기 권한을 따로 줍니다.
+grant usage on schema public to service_role;
+grant select on table public.notes to service_role;
+
 -- 가상 메모 네 건은 이 공개 저장소에 적지 않습니다(GitHub 최신 파일에 메모 문장을 남기지 않기 위해).
 -- 처음 한 번만 Git에 올리지 않는 supabase/seed.local.sql 을 SQL Editor에서 실행해 넣었습니다.
 -- 저장소에 다시 넣을 때는 Supabase Table Editor에서 notes 표에 직접 입력합니다.
