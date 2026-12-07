@@ -23,3 +23,32 @@
 [AGENTS.md](AGENTS.md)를 먼저 읽히고 한 번에 한 제작 단위만 요청하세요. 2단계부터는 자료 보호를 구현할 때 `public/data.json`을 복사하는 1단계 빌드 흐름도 함께 바꿔야 합니다. 3단계 이후의 로그인, 허용 경로, 5단계의 원본 API 주소, 6단계 이후 정책 규칙은 해당 단계 원고와 계약에 맞춰 추가합니다. 비밀번호·토큰·서버 전용 키·실제 학생 기록을 코드, Git, 제출 묶음에 넣지 않습니다.
 
 `src/decider.mjs`와 `src/detect.mjs`의 로컬 시험은 반 엔진이나 운영 심판의 결과가 아닙니다. 1단계 이후 제출 묶음 계약 `aleph.defense.submission.v2`는 `scripts/bundle.mjs`에 남아 있으며, 코딩 도구가 해당 단계의 최신 배포 주소와 Git 원격을 맞춘 뒤 사용합니다.
+
+## 2단계: 자료를 코드 밖으로 옮겼습니다
+
+- 가상 메모 네 건은 학습용 Supabase 테이블 `notes`로 옮겼습니다. 테이블을 만드는 SQL은 `supabase/step2-notes.sql`입니다. RLS를 켜고 `anon`·`authenticated`의 읽기 권한을 주지 않았습니다. `owner_id` 칸은 3단계를 위해 미리 두었고 외래키는 걸지 않았습니다.
+- 화면은 `/data.json` 대신 Vercel 서버 함수 `api/notes.js`(`/api/notes`)로 메모를 읽습니다. 함수는 Vercel 환경변수 `SUPABASE_URL`과 서버 전용 `SUPABASE_SECRET_KEY`를 읽습니다. 키는 브라우저 파일·응답·로그·Git에 넣지 않습니다.
+- 빌드(`npm run build`)는 `public/data.json`을 더 만들지 않고, 남아 있으면 지웁니다. 배포의 `/aleph.json`은 계속 만들어집니다. `aleph.config.json`의 `step`은 2입니다.
+- `vercel.json`은 모든 응답에 `X-Content-Type-Options: nosniff` 등 보안 헤더를 붙입니다.
+
+### 아직 남은 약점
+
+- `/api/notes`는 로그인 없이 **누구나 부를 수 있는 공개 주소**입니다. 메모가 정적 파일에서 빠졌을 뿐, 같은 내용을 API로 받을 수 있습니다. 그래서 3단계 전까지는 가상 메모만 둡니다. 접근 제한은 3단계 로그인에서 붙입니다.
+
+### 다시 실행하는 방법
+
+1. Supabase SQL Editor에서 `supabase/step2-notes.sql`을 실행합니다.
+2. Vercel 프로젝트 Settings → Environment Variables에 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`를 직접 입력합니다(값은 Git·채팅에 적지 않습니다).
+3. GitHub에 푸시하면 Vercel이 다시 배포합니다. 화면에 카드 네 장이 보이고 `/data.json`은 404여야 합니다.
+
+### 메모가 남아 있는지 확인하는 절차
+
+가상 메모 본문 문장(Supabase `notes` 표의 `content` 값)을 복사해 아래 세 곳에서 검색합니다. 결과는 직접 실행한 뒤 기록합니다.
+
+1. **현재 배포 파일**: 시크릿 창에서 `https://<배포 주소>/data.json`을 엽니다. 404이거나 메모가 0건이어야 합니다. 화면(`/`)의 페이지 소스(보기 → 페이지 소스)에서도 메모 문장이 검색되지 않아야 합니다. 화면 카드는 `/api/notes` 응답으로 그려집니다.
+2. **GitHub 최신 파일**: 저장소 페이지 상단 검색창에 메모 본문 문장을 넣어 이 저장소 코드에서 검색합니다. 최신 `data.json`, `public/` 아래 파일에서 메모 문장이 나오지 않아야 합니다. 테이블을 만드는 `supabase/step2-notes.sql`에도 메모 본문은 넣지 않았습니다. 메모를 넣는 문장은 Git에 올리지 않는 `supabase/seed.local.sql`에만 있습니다.
+3. **공개 API**: `https://<배포 주소>/api/notes`를 비로그인으로 엽니다. **메모 네 건이 그대로 응답됩니다.** 이것이 2단계에 남은 약점이며, 3단계 로그인에서 막습니다.
+
+### 옛 공개 이력의 한계
+
+이번 변경은 **최신 파일과 새 배포**에서만 메모를 뺐습니다. 1단계의 옛 공개 커밋(`Initial commit`)과 그 커밋으로 만든 옛 Vercel 배포에는 메모가 그대로 남아 있습니다. 공개 저장소의 커밋 기록은 누구나 볼 수 있으므로 **과거 노출은 해소되지 않았습니다.** 실제 비밀값이었다면 기록을 지우는 것으로는 부족하고, 키를 폐기·교체해야 합니다.
