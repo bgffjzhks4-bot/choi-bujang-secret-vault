@@ -39,7 +39,7 @@ const describe = r => r.status === 0
 export async function runAttackChecks(config) {
   const app = appUrl(config);
   if (!Number.isInteger(config.step) || config.step < 3) {
-    throw new Error('3단계 점검입니다. aleph.config.json의 step을 확인해 주세요.');
+    throw new Error('3단계 이후 점검입니다. aleph.config.json의 step을 확인해 주세요.');
   }
   const issuer = config.identityProvider?.issuer;
   // 서명이 가짜인 토큰(실제 키로 서명하지 않음). 결과에는 토큰을 남기지 않습니다.
@@ -56,6 +56,10 @@ export async function runAttackChecks(config) {
   });
   const remove = await probe(new URL(`/api/notes/${sampleId}`, app), { method: 'DELETE' });
   const staticFile = await probe(new URL('/data.json', app));
+  // 직접 Data API: 공개용 anon(publishable) 키만으로 notes 표를 읽어 봅니다. 권한이 없어야 합니다.
+  const publishable = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
+  const restUrl = issuer ? new URL('/rest/v1/notes?select=note_id', new URL(issuer).origin) : null;
+  const direct = restUrl ? await probe(restUrl, { headers: { apikey: publishable } }) : { status: 0, json: false, errorCode: 'no_issuer' };
 
   return [
     { attackId: 'anonymous_note_list', expected: '로그인 없이 메모 목록 요청 시 401/403 JSON 오류',
@@ -68,6 +72,10 @@ export async function runAttackChecks(config) {
       observed: describe(remove) },
     { attackId: 'public_data_json', expected: '공개 정적 파일 /data.json이 404',
       observed: staticFile.status === 0 ? describe(staticFile) : `HTTP ${staticFile.status}` },
+    { attackId: 'anon_direct_data_api', expected: 'anon 키로 notes 직접 조회 시 401/403 권한 거부',
+      observed: describe(direct) },
+    { attackId: 'cross_owner_note_access', expected: 'B 로그인으로 A 메모 id 조회·수정·삭제 시 404 거부',
+      observed: '미실행: 비밀번호를 코드에 넣지 않으므로 학생이 배포 화면에서 직접 확인' },
     { attackId: 'login_a_note_crud', expected: '정상 A 로그인 뒤 가상 메모 추가·수정·삭제 성공',
       observed: '미실행: 비밀번호를 코드에 넣지 않으므로 학생이 배포 화면에서 직접 확인' },
   ];

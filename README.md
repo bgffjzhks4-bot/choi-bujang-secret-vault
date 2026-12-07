@@ -83,3 +83,19 @@
 ### 비밀 키 교체 기록
 
 2단계 작업 중 서버 전용 키가 대화창에 노출되어, 새 secret key를 만들어 Vercel에 넣고 노출된 키는 Supabase에서 삭제했습니다.
+
+## 4단계: 로그인해도 내 자료만 보이게 했습니다
+
+- **소유자 연결**: 기존 가상 메모 네 건은 시험 계정 A, 공개 가능한 가상 시험 메모 한 건은 시험 계정 B 소유입니다. 이메일로 `auth.users`에서 ID를 찾는 SQL은 이메일이 들어 있어 Git에 올리지 않는 `supabase/*.local.sql`에 둡니다.
+- **API 소유자 검사**: 서버가 검증한 사용자 ID와 DB의 `owner_id`를 비교합니다(기본 거부).
+  - 목록·한 건 읽기·수정·삭제는 `note_id`와 `owner_id = 검증된 ID`가 모두 맞는 행만 다룹니다. 남의 메모와 없는 메모는 똑같이 404입니다.
+  - 추가할 때 `owner_id`는 항상 검증된 ID로 저장합니다. URL·본문의 `owner_id`는 믿지 않으며, 다른 사람으로 만들거나 소유자를 바꾸려는 요청은 403입니다.
+  - 수정은 기존 행이 본인 것일 때만 바뀌고 `owner_id`는 수정 대상이 아니어서 새 행도 본인 소유로 남습니다.
+- **DB 권한·RLS** (`supabase/step4-rls.sql`): `notes`의 권한을 `PUBLIC, anon, authenticated`에서 모두 회수한 뒤 `authenticated`에만 SELECT·INSERT·UPDATE·DELETE를 줍니다. 네 동작 모두 `auth.uid() = owner_id`일 때만 허용합니다(SELECT·DELETE는 USING, INSERT는 WITH CHECK, UPDATE는 둘 다). 적용 후 대조 결과: anon은 모든 권한 false, authenticated는 SELECT·INSERT·UPDATE·DELETE만 true입니다.
+- 앱 API는 서버 전용 키로 DB에 접근하므로 RLS를 우회합니다. 그래서 1차 방어는 API의 소유자 검사이고, RLS는 직접 Data API 접근을 막는 두 번째 잠금장치입니다.
+
+### 다시 실행하는 방법
+
+1. Supabase에서 시험 계정 A·B를 만들고(Auto Confirm), 로컬 SQL로 소유자를 연결합니다.
+2. SQL Editor에서 `supabase/step4-rls.sql`을 실행하고 [A] 대조 쿼리 결과를 확인합니다.
+3. 푸시해 배포한 뒤 B로 로그인해 A 메모가 안 보이는지, A·B가 각자 자기 메모를 추가·수정·삭제하는지 확인합니다.
