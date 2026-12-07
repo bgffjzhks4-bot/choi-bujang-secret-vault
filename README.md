@@ -52,3 +52,34 @@
 ### 옛 공개 이력의 한계
 
 이번 변경은 **최신 파일과 새 배포**에서만 메모를 뺐습니다. 1단계의 옛 공개 커밋(`Initial commit`)과 그 커밋으로 만든 옛 Vercel 배포에는 메모가 그대로 남아 있습니다. 공개 저장소의 커밋 기록은 누구나 볼 수 있으므로 **과거 노출은 해소되지 않았습니다.** 실제 비밀값이었다면 기록을 지우는 것으로는 부족하고, 키를 폐기·교체해야 합니다.
+
+## 3단계: 진짜 로그인을 붙였습니다
+
+- **로그인·로그아웃**: 화면(`public/index.html`)이 Supabase Auth 공식 SDK의 이메일·비밀번호 로그인을 씁니다. 화면 코드에는 공개용 Project URL과 publishable key만 있습니다. 로그인 실패 이유는 화면에 표시합니다.
+- **서버의 토큰 검사**: 자료 API는 요청의 `Authorization: Bearer <토큰>`을 틀의 `src/verify-login.mjs`로 검사합니다(`src/notes-server.mjs`). 토큰이 없거나 서명·발급자·대상·만료가 맞지 않으면 자료 없이 `401 {"error":"UNAUTHORIZED"}`를 돌려줍니다. 브라우저가 보낸 userId·role은 쓰지 않고, 사용자 ID는 서버가 검사한 토큰에서만 꺼냅니다. 발급자 정보는 `aleph.config.json`의 `identityProvider`에 있습니다(비밀 키 제외).
+- **가상 메모 추가·수정·삭제**: 로그인한 계정만 쓸 수 있습니다. 추가할 때 `owner_id`는 서버가 확인한 사용자 ID로 저장합니다.
+
+| 요청 | 하는 일 |
+|---|---|
+| `GET /api/notes` | 로그인 사용자의 메모 배열 `{notes:[{id,title,body}]}` |
+| `POST /api/notes` | `{id?,title,body}` 추가, id(UUID)가 없으면 서버가 만들어 `201 {id}` |
+| `GET /api/notes/:id` | 한 건 `{id,title,body}`, 없거나 지웠으면 404 |
+| `PUT /api/notes/:id` | `{title?,body?}` 수정 |
+| `DELETE /api/notes/:id` | 삭제, 이후 GET은 404 |
+
+같은 경로를 `aleph.config.json`의 `allowedRoutes`에 적었습니다. `step`은 3입니다.
+
+### 아직 남은 약점
+
+- **소유자 검사가 없습니다.** 로그인만 하면 B가 A 메모의 id로 `GET·PUT·DELETE /api/notes/:id`를 부를 수 있습니다. 로그인은 신원 확인일 뿐이며, 타인 자료 접근은 4단계에서 막습니다.
+
+### 다시 실행하는 방법
+
+1. Supabase SQL Editor에서 `supabase/step3-notes.sql`을 실행합니다(`note_id` UUID 칸과 service_role 쓰기 권한). 기존 가상 메모를 시험 계정에 연결하는 문장은 Git에 올리지 않는 `supabase/*.local.sql`에 둡니다.
+2. Supabase Authentication → Users에서 시험 계정 A를 만듭니다(Auto Confirm). 비밀번호는 코드·Git·채팅에 적지 않습니다.
+3. Vercel 환경변수 `SUPABASE_URL`, `SUPABASE_SECRET_KEY`를 확인하고 GitHub에 푸시해 배포합니다.
+4. 확인: 시크릿 창에서 로그인 없이 메모가 안 보이고, `/api/notes`는 401 JSON입니다. A로 로그인하면 메모가 보이고 추가·수정·삭제가 됩니다.
+
+### 비밀 키 교체 기록
+
+2단계 작업 중 서버 전용 키가 대화창에 노출되어, 새 secret key를 만들어 Vercel에 넣고 노출된 키는 Supabase에서 삭제했습니다.

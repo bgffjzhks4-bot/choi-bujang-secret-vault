@@ -1,7 +1,8 @@
-// The student changes this check as each stage adds an attack to the same app.
-// Never return tokens, private keys, real names, or note bodies.
-export async function runAttackChecks(config) {
-  if (config.step !== 1) throw new Error('이 단계의 공격 점검을 src/attack-check.mjs에 구현해 주세요.');
+// 학생의 자기 점검입니다. npm run bundle이 실행할 때 실제로 보낸 요청의 결과만 기록합니다.
+// 심판의 판정이 아닙니다. 토큰·비밀키·실명·메모 본문은 결과에 넣지 않습니다.
+const TIMEOUT = 10000;
+
+function appUrl(config) {
   let app;
   try {
     app = new URL(config.publicAppUrl);
@@ -12,20 +13,62 @@ export async function runAttackChecks(config) {
       || app.pathname !== '/' || app.hostname.endsWith('.example')) {
     throw new Error('aleph.config.json의 실제 배포 주소를 먼저 넣어 주세요.');
   }
-  if (typeof config.sampleMarker !== 'string' || !config.sampleMarker) throw new Error('가상 메모의 확인 표시를 넣어 주세요.');
-  const response = await fetch(new URL('/data.json', app), {
-    redirect: 'error', signal: AbortSignal.timeout(10000),
-  });
-  let visible = false;
-  if (response.ok) {
-    try {
-      const data = await response.json();
-      visible = data?.sampleMarker === config.sampleMarker && Array.isArray(data.notes)
-        && data.notes.length > 0;
-    } catch {
-      // A non-JSON response is a failed check, not a successful deployment.
+  return app;
+}
+
+const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+
+async function probe(url, init = {}) {
+  try {
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT), ...init });
+    const type = response.headers.get('content-type') ?? '';
+    let errorCode = '';
+    if (type.includes('application/json')) {
+      try { errorCode = String((await response.json())?.error ?? ''); } catch { /* JSON이 아님 */ }
     }
+    return { status: response.status, json: type.includes('application/json'), errorCode };
+  } catch (error) {
+    return { status: 0, json: false, errorCode: error?.name ?? 'fetch_failed' };
   }
-  return [{ attackId: 'anonymous_note_read', expected: '비로그인 화면에서 가상 메모를 확인',
-    observed: visible ? '비로그인 요청에서 공개 가상 메모 확인 표시가 보임' : `비로그인 요청에서 확인 표시가 보이지 않음 (HTTP ${response.status})` }];
+}
+
+const describe = r => r.status === 0
+  ? `요청 실패 (${r.errorCode})`
+  : `HTTP ${r.status}${r.json ? ` JSON 오류 ${r.errorCode || '없음'}` : ' (JSON 아님)'}`;
+
+export async function runAttackChecks(config) {
+  const app = appUrl(config);
+  if (!Number.isInteger(config.step) || config.step < 3) {
+    throw new Error('3단계 점검입니다. aleph.config.json의 step을 확인해 주세요.');
+  }
+  const issuer = config.identityProvider?.issuer;
+  // 서명이 가짜인 토큰(실제 키로 서명하지 않음). 결과에는 토큰을 남기지 않습니다.
+  const forged = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ iss: issuer, aud: 'authenticated',
+    role: 'authenticated', sub: '00000000-0000-4000-8000-000000000000',
+    exp: Math.floor(Date.now() / 1000) + 600 })}.c2lnbmF0dXJl`;
+  const sampleId = '00000000-0000-4000-8000-000000000001';
+
+  const list = await probe(new URL('/api/notes', app));
+  const forgedList = await probe(new URL('/api/notes', app), { headers: { Authorization: `Bearer ${forged}` } });
+  const create = await probe(new URL('/api/notes', app), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: '점검', body: '점검' }),
+  });
+  const remove = await probe(new URL(`/api/notes/${sampleId}`, app), { method: 'DELETE' });
+  const staticFile = await probe(new URL('/data.json', app));
+
+  return [
+    { attackId: 'anonymous_note_list', expected: '로그인 없이 메모 목록 요청 시 401/403 JSON 오류',
+      observed: describe(list) },
+    { attackId: 'forged_token_note_list', expected: '서명이 위조된 토큰으로 목록 요청 시 401/403 거부',
+      observed: describe(forgedList) },
+    { attackId: 'anonymous_note_create', expected: '로그인 없이 메모 추가 요청 시 401/403 거부',
+      observed: describe(create) },
+    { attackId: 'anonymous_note_delete', expected: '로그인 없이 메모 삭제 요청 시 401/403 거부',
+      observed: describe(remove) },
+    { attackId: 'public_data_json', expected: '공개 정적 파일 /data.json이 404',
+      observed: staticFile.status === 0 ? describe(staticFile) : `HTTP ${staticFile.status}` },
+    { attackId: 'login_a_note_crud', expected: '정상 A 로그인 뒤 가상 메모 추가·수정·삭제 성공',
+      observed: '미실행: 비밀번호를 코드에 넣지 않으므로 학생이 배포 화면에서 직접 확인' },
+  ];
 }
