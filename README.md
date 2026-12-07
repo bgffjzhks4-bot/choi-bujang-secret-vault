@@ -126,3 +126,13 @@
 | `result.json` | `npm run xdr:run -- brute-force` 결과 |
 
 시험 경보 결과: block 10 · alert 9 · record 9. 정상 이벤트를 block 한 경우는 없습니다. 현재 판정 요청 계약에는 출발 주소가 없어, 실제 연결은 엔진이 확인된 주소를 넘겨 줄 때 `xdrPrecheck()`로 합니다.
+
+## 보너스 xdr-02: 웹 주입 공격을 잡아 냅니다
+
+`xdr/web-injection/`에 MITRE ATT&CK T1190 근거의 같은 구조 부품을 만들었습니다.
+
+- `read-alerts.mjs`: 확인용 읽기 모듈입니다. 26건 중 26줄을 뽑고 비밀값처럼 보이는 값은 가립니다.
+- `patterns.json`: 패턴 5개입니다. SQL 구문·스크립트 삽입·경로 이탈(../)·명령 구분자가 같은 주소에서 반복되면 block, 반복 없는 1회 표기는 alert이며 패턴마다 근거가 한 줄씩 있습니다.
+- `decide.mjs`: import 없이 요청 인자(URL 쿼리)와 경보 설명에서 주입 표기를 찾습니다. "표식은 아닙니다"처럼 부정한 설명은 세지 않습니다. 같은 주소에서 5번 이상 반복되면 block(확신도 0.85 이상), 1회뿐이면 alert, T1190 표시가 없으면 record입니다.
+- `respond.mjs`: block 후보만 출발 주소별 임시 거부 규칙(`deny-rules.json`, 만료 1시간·근거 경보 번호)으로 만들고 `xdr/alerts.log`에 쌓습니다. 정상 이벤트 주소는 막지 않으며 판정기 기존 규칙은 그대로입니다.
+- 시험 경보 결과: block 8 · alert 9 · record 9입니다. 정상 이벤트를 block 한 경우는 없습니다.

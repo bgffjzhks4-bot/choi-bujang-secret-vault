@@ -1,0 +1,42 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "web-injection",
+  "attack": "MITRE ATT&CK T1190 Exploit Public-Facing Application (외부 공개 앱 악용)",
+  "patterns": [
+    {
+      "name": "sql_injection_repeated",
+      "technique": "T1190",
+      "match": "규칙에 T1190 표시가 있고, 요청 인자에 SQL 구문(따옴표 뒤 OR/UNION/SELECT 이어 붙이기 등) 표기가 같은 주소에서 5번 이상 반복",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1190: 공개 웹 앱의 입력값에 SQL 구문을 끼워 DB를 조작하는 SQL 주입이 대표적인 악용 방식입니다."
+    },
+    {
+      "name": "script_injection_repeated",
+      "technique": "T1190",
+      "match": "규칙에 T1190 표시가 있고, 요청 인자에 스크립트 태그·삽입 표식이 같은 주소에서 5번 이상 반복",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1190: 공개 웹 앱이 걸러내지 않은 입력을 실행하게 만드는 주입(스크립트 삽입)이 외부 공개 앱 악용에 해당합니다."
+    },
+    {
+      "name": "path_traversal_repeated",
+      "technique": "T1190",
+      "match": "규칙에 T1190 표시가 있고, 경로 인자에 ../ 로 여러 단계 거슬러 올라가는 표기가 같은 주소에서 5번 이상 반복",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1190: 웹 앱의 파일 경로 처리 약점을 이용해 허용 밖 파일을 읽는 경로 이탈은 공개 앱 취약점 악용입니다."
+    },
+    {
+      "name": "command_separator_repeated",
+      "technique": "T1190",
+      "match": "규칙에 T1190 표시가 있고, 요청 인자에 명령 구분자(; | && 등) 표기가 같은 주소에서 5번 이상 반복",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1190: 입력값에 명령 구분자를 넣어 서버 명령을 이어 실행하게 하는 명령 주입도 공개 앱 악용 방식입니다."
+    },
+    {
+      "name": "single_injection_marker",
+      "technique": "T1190",
+      "match": "규칙에 T1190 표시가 있지만 주입처럼 보이는 표기가 1번뿐이거나 수업 단어(select, script, SQL)처럼 정상 입력일 수 있음",
+      "action": "alert",
+      "evidence": "MITRE ATT&CK T1190 탐지(DS0015 Application Log): 웹 로그의 이상 입력은 기록하되, 반복 없는 한 번의 표기는 정상 검색과 구별이 어려워 사람 확인이 필요합니다."
+    }
+  ]
+}
