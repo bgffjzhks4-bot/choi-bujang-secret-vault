@@ -16,17 +16,99 @@
     li { border: 1px solid #51667c; border-radius: 14px; padding: 17px 19px; background: #1a2a3d; }
     strong { display: block; font-size: 18px; margin-bottom: 5px; }
     li span { color: #bfd0e5; }
+    .auth { margin: 26px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #16243a; }
+    .auth h2 { margin: 0 0 12px; font-size: 20px; }
+    .auth form { display: grid; gap: 10px; }
+    .auth input { padding: 11px 12px; border-radius: 10px; border: 1px solid #51667c; background: #0d1622; color: #ecf4ff; font-size: 16px; }
+    .auth button { padding: 11px 14px; border: 0; border-radius: 10px; background: #8ad8df; color: #0d1622; font-weight: 700; font-size: 16px; cursor: pointer; }
+    .auth button:disabled { opacity: .6; cursor: wait; }
+    .auth .error { color: #ffb3c0; margin: 8px 0 0; font-size: 15px; }
+    [hidden] { display: none !important; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 2단계 자료를 코드 밖으로</div>
+    <div class="eyebrow">BYTE BACK · 3단계 진짜 로그인을 붙입니다</div>
     <h1>점령된 자료실</h1>
     <p>메모는 공개 파일이 아니라 학습용 DB에 있고, 서버 함수가 읽어 옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
     <div class="notice">아직 로그인이 없어 서버 API(/api/notes)는 누구나 부를 수 있습니다. 3단계에서 접근을 막아 주세요.</div>
+    <section class="auth" aria-labelledby="auth-title">
+      <h2 id="auth-title">로그인</h2>
+      <div id="signed-out">
+        <form id="login-form">
+          <input id="login-email" type="email" autocomplete="username" placeholder="이메일" required>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="비밀번호" required>
+          <button id="login-button" type="submit">로그인</button>
+        </form>
+        <p id="login-error" class="error" role="alert" hidden></p>
+      </div>
+      <div id="signed-in" hidden>
+        <p>로그인됨: <b id="user-email"></b></p>
+        <button id="logout-button" type="button">로그아웃</button>
+      </div>
+    </section>
     <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
   </main>
   <script type="module">
+    // Supabase 공식 SDK로 로그인합니다. URL과 publishable key는 공개용 값입니다.
+    // 비밀번호·토큰을 직접 만들거나 저장하지 않고 SDK 세션 흐름만 씁니다.
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
+    const SUPABASE_URL = 'https://ppvffsuchpfoxmdfzbth.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
+    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+    window.alephSupabase = supabase;
+
+    const signedOut = document.querySelector('#signed-out');
+    const signedIn = document.querySelector('#signed-in');
+    const authTitle = document.querySelector('#auth-title');
+    const userEmail = document.querySelector('#user-email');
+    const loginForm = document.querySelector('#login-form');
+    const loginButton = document.querySelector('#login-button');
+    const loginError = document.querySelector('#login-error');
+
+    function showSession(session) {
+      const loggedIn = Boolean(session?.user);
+      signedOut.hidden = loggedIn;
+      signedIn.hidden = !loggedIn;
+      authTitle.textContent = loggedIn ? '로그인 상태' : '로그인';
+      userEmail.textContent = loggedIn ? (session.user.email ?? '') : '';
+    }
+
+    function loginReason(error) {
+      const message = String(error?.message ?? '');
+      if (/invalid login credentials/i.test(message)) return '이메일 또는 비밀번호가 맞지 않습니다.';
+      if (/email not confirmed/i.test(message)) return '이메일 인증이 아직 끝나지 않은 계정입니다.';
+      if (/rate limit|too many/i.test(message)) return '시도가 너무 많습니다. 잠시 뒤 다시 해 주세요.';
+      return `로그인 실패: ${message || '알 수 없는 오류'}`;
+    }
+
+    loginForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      loginError.hidden = true;
+      loginButton.disabled = true;
+      const { error } = await supabase.auth.signInWithPassword({
+        email: document.querySelector('#login-email').value.trim(),
+        password: document.querySelector('#login-password').value,
+      });
+      loginButton.disabled = false;
+      document.querySelector('#login-password').value = '';
+      if (error) {
+        loginError.textContent = loginReason(error);
+        loginError.hidden = false;
+      }
+    });
+
+    document.querySelector('#logout-button').addEventListener('click', async () => {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        loginError.textContent = `로그아웃 실패: ${error.message}`;
+        loginError.hidden = false;
+      }
+    });
+
+    supabase.auth.onAuthStateChange((_event, session) => showSession(session));
+    showSession((await supabase.auth.getSession()).data.session);
+
     const list = document.querySelector('#notes');
     try {
       const response = await fetch('/api/notes', { cache: 'no-store' });
