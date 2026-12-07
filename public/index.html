@@ -24,6 +24,16 @@
     .auth button:disabled { opacity: .6; cursor: wait; }
     .auth .error { color: #ffb3c0; margin: 8px 0 0; font-size: 15px; }
     [hidden] { display: none !important; }
+    .editor { margin: 18px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #16243a; display: grid; gap: 10px; }
+    .editor h2 { margin: 0; font-size: 20px; }
+    .editor input, .editor textarea, li input, li textarea { padding: 10px 12px; border-radius: 10px; border: 1px solid #51667c; background: #0d1622; color: #ecf4ff; font: inherit; font-size: 16px; }
+    .editor textarea, li textarea { min-height: 70px; resize: vertical; }
+    .editor button, li button { padding: 9px 14px; border: 0; border-radius: 10px; background: #8ad8df; color: #0d1622; font-weight: 700; font-size: 15px; cursor: pointer; }
+    li .actions { display: flex; gap: 8px; margin-top: 10px; }
+    li button.danger { background: #f0a3b0; }
+    li button.plain { background: #51667c; color: #ecf4ff; }
+    li form { display: grid; gap: 8px; }
+    .status { min-height: 1.4em; color: #8ad8df; font-size: 15px; margin: 4px 0; }
   </style>
 </head>
 <body>
@@ -31,7 +41,7 @@
     <div class="eyebrow">BYTE BACK · 3단계 진짜 로그인을 붙입니다</div>
     <h1>점령된 자료실</h1>
     <p>메모는 공개 파일이 아니라 학습용 DB에 있고, 서버 함수가 읽어 옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
-    <div class="notice">서버 API(/api/notes)는 로그인 토큰을 검사해 로그인하지 않은 요청을 거부합니다. 아직 소유자 검사는 없어 타인 자료 접근은 4단계에서 막습니다.</div>
+    <div class="notice">서버 API(/api/notes)는 로그인 토큰을 검사해 로그인하지 않은 요청을 거부합니다. 로그인한 계정은 가상 메모를 추가·수정·삭제할 수 있습니다. 아직 소유자 검사가 없어 다른 계정의 메모 접근은 4단계에서 막습니다.</div>
     <section class="auth" aria-labelledby="auth-title">
       <h2 id="auth-title">로그인</h2>
       <div id="signed-out">
@@ -47,6 +57,13 @@
         <button id="logout-button" type="button">로그아웃</button>
       </div>
     </section>
+    <form id="note-form" class="editor" hidden>
+      <h2>가상 메모 추가</h2>
+      <input id="note-title" maxlength="200" placeholder="제목" required>
+      <textarea id="note-body" maxlength="5000" placeholder="내용 (실제 개인정보는 적지 마세요)" required></textarea>
+      <button type="submit">추가</button>
+    </form>
+    <p id="note-status" class="status" role="status"></p>
     <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
   </main>
   <script type="module">
@@ -110,51 +127,133 @@
     showSession((await supabase.auth.getSession()).data.session);
 
     const list = document.querySelector('#notes');
+    const noteForm = document.querySelector('#note-form');
+    const noteStatus = document.querySelector('#note-status');
+    let currentSession = null;
+
     function showMessage(text) {
       const item = document.createElement('li');
       item.textContent = text;
       list.replaceChildren(item);
     }
+    function say(text) { noteStatus.textContent = text; }
 
-    // 로그인 토큰(access token)을 Authorization 헤더로 보냅니다. 서버가 직접 검사합니다.
-    async function loadNotes(session) {
-      if (!session?.access_token) {
+    // 모든 자료 요청에 로그인 토큰(access token)을 붙입니다. 서버가 직접 검사합니다.
+    async function api(path, options = {}) {
+      const token = currentSession?.access_token;
+      const response = await fetch(path, {
+        ...options,
+        cache: 'no-store',
+        headers: {
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      });
+      if (response.status === 401) throw new Error('로그인이 확인되지 않았습니다. 다시 로그인해 주세요.');
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || `요청 실패 (HTTP ${response.status})`);
+      return data;
+    }
+
+    function button(label, className, onClick) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      if (className) b.className = className;
+      b.addEventListener('click', onClick);
+      return b;
+    }
+
+    function renderNote(note) {
+      const item = document.createElement('li');
+      const title = document.createElement('strong');
+      const body = document.createElement('span');
+      title.textContent = note.title;
+      body.textContent = note.body;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      actions.append(
+        button('수정', '', () => editNote(item, note)),
+        button('삭제', 'danger', async () => {
+          try {
+            await api(`/api/notes/${encodeURIComponent(note.id)}`, { method: 'DELETE' });
+            say('메모를 삭제했습니다.');
+            await loadNotes();
+          } catch (error) { say(error.message); }
+        }),
+      );
+      item.append(title, body, actions);
+      return item;
+    }
+
+    function editNote(item, note) {
+      const form = document.createElement('form');
+      const title = document.createElement('input');
+      const body = document.createElement('textarea');
+      title.value = note.title; title.maxLength = 200; title.required = true;
+      body.value = note.body; body.maxLength = 5000; body.required = true;
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+      const save = document.createElement('button');
+      save.type = 'submit';
+      save.textContent = '저장';
+      actions.append(save, button('취소', 'plain', () => item.replaceWith(renderNote(note))));
+      form.append(title, body, actions);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        try {
+          const updated = await api(`/api/notes/${encodeURIComponent(note.id)}`, {
+            method: 'PUT', body: JSON.stringify({ title: title.value, body: body.value }),
+          });
+          item.replaceWith(renderNote(updated));
+          say('메모를 수정했습니다.');
+        } catch (error) { say(error.message); }
+      });
+      item.replaceChildren(form);
+      title.focus();
+    }
+
+    async function loadNotes() {
+      if (!currentSession?.access_token) {
+        noteForm.hidden = true;
         showMessage('로그인하면 가상 메모가 보입니다.');
         return;
       }
+      noteForm.hidden = false;
       showMessage('가상 자료를 불러오는 중입니다.');
       try {
-        const response = await fetch('/api/notes', {
-          cache: 'no-store',
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (response.status === 401) throw new Error('로그인이 확인되지 않았습니다. 다시 로그인해 주세요.');
-        if (!response.ok) throw new Error('자료를 읽을 수 없습니다.');
-        const data = await response.json();
+        const data = await api('/api/notes');
         if (!Array.isArray(data.notes)) throw new Error('자료 형식이 맞지 않습니다.');
-        list.replaceChildren(...data.notes.map(note => {
-          const item = document.createElement('li');
-          const title = document.createElement('strong');
-          const content = document.createElement('span');
-          title.textContent = note.title;
-          content.textContent = note.content;
-          item.append(title, content);
-          return item;
-        }));
+        if (!data.notes.length) showMessage('아직 메모가 없습니다. 위에서 추가해 보세요.');
+        else list.replaceChildren(...data.notes.map(renderNote));
       } catch (error) {
         showMessage(error.message);
       }
     }
 
+    noteForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      const title = document.querySelector('#note-title');
+      const body = document.querySelector('#note-body');
+      try {
+        await api('/api/notes', { method: 'POST', body: JSON.stringify({ title: title.value, body: body.value }) });
+        title.value = ''; body.value = '';
+        say('메모를 추가했습니다.');
+        await loadNotes();
+      } catch (error) { say(error.message); }
+    });
+
     let lastToken;
     supabase.auth.onAuthStateChange((_event, session) => {
+      currentSession = session;
       if (session?.access_token === lastToken) return;
+      const changedUser = Boolean(lastToken) !== Boolean(session?.access_token);
       lastToken = session?.access_token;
-      loadNotes(session);
+      if (changedUser) { say(''); loadNotes(); }
     });
-    const initial = (await supabase.auth.getSession()).data.session;
-    lastToken = initial?.access_token;
-    loadNotes(initial);
+    currentSession = (await supabase.auth.getSession()).data.session;
+    lastToken = currentSession?.access_token;
+    loadNotes();
   </script>
 </body>
 </html>

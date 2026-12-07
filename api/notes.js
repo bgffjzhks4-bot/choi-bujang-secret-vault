@@ -1,44 +1,31 @@
-import { createClient } from '@supabase/supabase-js';
-import config from '../aleph.config.json' with { type: 'json' };
-import { createLoginVerifier } from '../src/verify-login.mjs';
+import { randomUUID } from 'node:crypto';
+import { UUID, dbError, methodNotAllowed, noteInput, readBody, requireLogin, sendJson, toNote }
+  from '../src/notes-server.mjs';
 
-// 3단계: 요청의 Authorization 토큰을 틀의 src/verify-login.mjs로 검사합니다.
-// 브라우저가 보낸 userId·role 같은 값은 읽지도 믿지도 않습니다.
-let verifier;
-function loginVerifier(secretKey) {
-  verifier ??= createLoginVerifier({ config, supabaseSecretKey: secretKey });
-  return verifier;
-}
-
-function deny(response) {
-  response.setHeader('WWW-Authenticate', 'Bearer');
-  return response.status(401).json({ error: 'UNAUTHORIZED', message: '로그인이 필요합니다.' });
-}
-
+// GET /api/notes  : 로그인 사용자(owner_id)의 메모 목록
+// POST /api/notes : {id?,title,body} 추가, owner_id는 서버가 검사한 사용자 ID
 export default async function handler(request, response) {
-  response.setHeader('Cache-Control', 'no-store');
-  if (request.method !== 'GET') {
-    response.setHeader('Allow', 'GET');
-    return response.status(405).json({ error: 'METHOD_NOT_ALLOWED' });
-  }
-  const url = process.env.SUPABASE_URL;
-  const key = process.env.SUPABASE_SECRET_KEY;
-  if (!url || !key) return response.status(500).json({ error: 'SERVER_NOT_CONFIGURED' });
+  if (!['GET', 'POST'].includes(request.method)) return methodNotAllowed(response, ['GET', 'POST']);
+  const session = await requireLogin(request, response);
+  if (!session) return;
+  const { login, db } = session;
 
-  let login;
-  try {
-    login = await loginVerifier(key)(request.headers.authorization);
-  } catch (error) {
-    console.error('로그인 검사 설정 오류', error?.message ?? 'unknown');
-    return response.status(500).json({ error: 'LOGIN_CHECK_FAILED' });
+  if (request.method === 'GET') {
+    const { data, error } = await db.from('notes').select('note_id, title, content')
+      .eq('owner_id', login.userId).order('created_at', { ascending: true });
+    if (error) return dbError(response, error, 'notes 목록 실패');
+    return sendJson(response, 200, { notes: (data ?? []).map(toNote) });
   }
-  if (!login) return deny(response);
 
-  const supabase = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data, error } = await supabase.from('notes').select('title, content').order('id', { ascending: true });
-  if (error) {
-    console.error('notes 조회 실패', error.code ?? 'unknown');
-    return response.status(500).json({ error: 'NOTES_READ_FAILED' });
+  const body = readBody(request);
+  const fields = body && noteInput(body);
+  if (!fields) return sendJson(response, 400, { error: 'INVALID_NOTE', message: 'title과 body는 비어 있지 않은 글자여야 합니다.' });
+  if (body.id !== undefined && (typeof body.id !== 'string' || !UUID.test(body.id))) {
+    return sendJson(response, 400, { error: 'INVALID_ID', message: 'id는 UUID여야 합니다.' });
   }
-  return response.status(200).json({ notes: data ?? [] });
+  const id = (body.id ?? randomUUID()).toLowerCase();
+  const { error } = await db.from('notes').insert({ note_id: id, owner_id: login.userId, ...fields });
+  if (error?.code === '23505') return sendJson(response, 409, { error: 'ID_ALREADY_EXISTS' });
+  if (error) return dbError(response, error, 'notes 추가 실패');
+  return sendJson(response, 201, { id });
 }
