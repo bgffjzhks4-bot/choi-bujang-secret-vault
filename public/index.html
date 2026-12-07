@@ -38,10 +38,10 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 4단계 로그인해도 내 자료만</div>
+    <div class="eyebrow">BYTE BACK · 5단계 자료 요청을 서버 한곳으로</div>
     <h1>점령된 자료실</h1>
     <p>메모는 공개 파일이 아니라 학습용 DB에 있고, 서버 함수가 읽어 옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
-    <div class="notice">서버 API(/api/notes)는 로그인 토큰을 검사해 로그인하지 않은 요청을 거부합니다. 로그인한 계정은 자기 가상 메모만 읽고 추가·수정·삭제할 수 있습니다. 서버가 검증한 사용자와 메모 소유자를 비교해 다른 계정의 메모는 거부합니다.</div>
+    <div class="notice">서버 API(/api/notes)는 로그인 토큰을 검사해 로그인하지 않은 요청을 거부합니다. 로그인과 메모 읽기·추가·수정·삭제는 모두 이 사이트의 서버 함수(/api/)로만 합니다. 로그인한 계정은 자기 가상 메모만 다룰 수 있고, 다른 계정의 메모는 거부됩니다.</div>
     <section class="auth" aria-labelledby="auth-title">
       <h2 id="auth-title">로그인</h2>
       <div id="signed-out">
@@ -67,13 +67,46 @@
     <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
   </main>
   <script type="module">
-    // Supabase 공식 SDK로 로그인합니다. URL과 publishable key는 공개용 값입니다.
-    // 비밀번호·토큰을 직접 만들거나 저장하지 않고 SDK 세션 흐름만 씁니다.
-    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm';
-    const SUPABASE_URL = 'https://ppvffsuchpfoxmdfzbth.supabase.co';
-    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
-    const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
-    window.alephSupabase = supabase;
+    // 5단계: 로그인·로그아웃도 우리 서버 함수(/api/auth/*)로만 합니다.
+    // 화면 코드에는 Supabase 주소·공개 키가 없고, 브라우저는 /api/ 경로만 부릅니다.
+    const SESSION_KEY = 'aleph.session';
+    let currentSession = null;
+
+    function loadStoredSession() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
+        return saved?.access_token && saved?.refresh_token ? saved : null;
+      } catch { return null; }
+    }
+    function storeSession(session) {
+      currentSession = session;
+      try {
+        if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        else localStorage.removeItem(SESSION_KEY);
+      } catch { /* 저장소를 못 쓰면 이 탭에서만 유지 */ }
+      showSession(session);
+    }
+
+    async function postJson(path, body, token) {
+      const response = await fetch(path, {
+        method: 'POST', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify(body ?? {}),
+      });
+      const data = await response.json().catch(() => ({}));
+      return { ok: response.ok, status: response.status, data };
+    }
+
+    // 출입증(access token)이 1분 안에 만료되면 서버 함수로 연장합니다.
+    async function freshToken() {
+      if (!currentSession) return null;
+      const now = Math.floor(Date.now() / 1000);
+      if (!currentSession.expires_at || currentSession.expires_at - now > 60) return currentSession.access_token;
+      const result = await postJson('/api/auth/refresh', { refresh_token: currentSession.refresh_token });
+      if (!result.ok) { storeSession(null); return null; }
+      storeSession(result.data);
+      return result.data.access_token;
+    }
 
     const signedOut = document.querySelector('#signed-out');
     const signedIn = document.querySelector('#signed-in');
@@ -84,52 +117,50 @@
     const loginError = document.querySelector('#login-error');
 
     function showSession(session) {
-      const loggedIn = Boolean(session?.user);
+      const loggedIn = Boolean(session?.access_token);
       signedOut.hidden = loggedIn;
       signedIn.hidden = !loggedIn;
       authTitle.textContent = loggedIn ? '로그인 상태' : '로그인';
-      userEmail.textContent = loggedIn ? (session.user.email ?? '') : '';
-    }
-
-    function loginReason(error) {
-      const message = String(error?.message ?? '');
-      if (/invalid login credentials/i.test(message)) return '이메일 또는 비밀번호가 맞지 않습니다.';
-      if (/email not confirmed/i.test(message)) return '이메일 인증이 아직 끝나지 않은 계정입니다.';
-      if (/rate limit|too many/i.test(message)) return '시도가 너무 많습니다. 잠시 뒤 다시 해 주세요.';
-      return `로그인 실패: ${message || '알 수 없는 오류'}`;
+      userEmail.textContent = loggedIn ? (session.user?.email ?? '') : '';
     }
 
     loginForm.addEventListener('submit', async event => {
       event.preventDefault();
       loginError.hidden = true;
       loginButton.disabled = true;
-      const { error } = await supabase.auth.signInWithPassword({
-        email: document.querySelector('#login-email').value.trim(),
-        password: document.querySelector('#login-password').value,
-      });
-      loginButton.disabled = false;
-      document.querySelector('#login-password').value = '';
-      if (error) {
-        loginError.textContent = loginReason(error);
-        loginError.hidden = false;
+      const passwordInput = document.querySelector('#login-password');
+      let result;
+      try {
+        result = await postJson('/api/auth/login', {
+          email: document.querySelector('#login-email').value.trim(),
+          password: passwordInput.value,
+        });
+      } catch {
+        result = { ok: false, data: { message: '서버에 연결하지 못했습니다.' } };
       }
+      loginButton.disabled = false;
+      passwordInput.value = '';
+      if (!result.ok) {
+        loginError.textContent = result.data?.message || '로그인하지 못했습니다.';
+        loginError.hidden = false;
+        return;
+      }
+      storeSession(result.data);
+      say('');
+      loadNotes();
     });
 
     document.querySelector('#logout-button').addEventListener('click', async () => {
-      const { error } = await supabase.auth.signOut();
-      if (error) {
-        loginError.textContent = `로그아웃 실패: ${error.message}`;
-        loginError.hidden = false;
-      }
+      const token = currentSession?.access_token;
+      storeSession(null);
+      say('');
+      loadNotes();
+      if (token) await postJson('/api/auth/logout', {}, token).catch(() => {});
     });
-
-    supabase.auth.onAuthStateChange((_event, session) => showSession(session));
-    showSession((await supabase.auth.getSession()).data.session);
 
     const list = document.querySelector('#notes');
     const noteForm = document.querySelector('#note-form');
     const noteStatus = document.querySelector('#note-status');
-    let currentSession = null;
 
     function showMessage(text) {
       const item = document.createElement('li');
@@ -140,7 +171,7 @@
 
     // 모든 자료 요청에 로그인 토큰(access token)을 붙입니다. 서버가 직접 검사합니다.
     async function api(path, options = {}) {
-      const token = currentSession?.access_token;
+      const token = await freshToken();
       const response = await fetch(path, {
         ...options,
         cache: 'no-store',
@@ -149,7 +180,10 @@
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
-      if (response.status === 401) throw new Error('로그인이 확인되지 않았습니다. 다시 로그인해 주세요.');
+      if (response.status === 401) {
+        storeSession(null);
+        throw new Error('로그인이 확인되지 않았습니다. 다시 로그인해 주세요.');
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.message || `요청 실패 (HTTP ${response.status})`);
       return data;
@@ -243,16 +277,7 @@
       } catch (error) { say(error.message); }
     });
 
-    let lastToken;
-    supabase.auth.onAuthStateChange((_event, session) => {
-      currentSession = session;
-      if (session?.access_token === lastToken) return;
-      const changedUser = Boolean(lastToken) !== Boolean(session?.access_token);
-      lastToken = session?.access_token;
-      if (changedUser) { say(''); loadNotes(); }
-    });
-    currentSession = (await supabase.auth.getSession()).data.session;
-    lastToken = currentSession?.access_token;
+    storeSession(loadStoredSession());
     loadNotes();
   </script>
 </body>
