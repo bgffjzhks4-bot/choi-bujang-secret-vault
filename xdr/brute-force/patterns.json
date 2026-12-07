@@ -1,0 +1,28 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "brute-force",
+  "attack": "MITRE ATT&CK T1110 Brute Force (무차별 대입)",
+  "patterns": [
+    {
+      "name": "rapid_failures_same_source",
+      "technique": "T1110.001",
+      "match": "규칙에 T1110 표시가 있고, 같은 출발 주소(·같은 계정)에서 짧은 시간에 로그인 실패가 20건 이상 이어지며 성공으로 끝나지 않음",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1110.001 Password Guessing: 한 계정에 비밀번호를 반복 대입하므로 짧은 시간 같은 출처의 연속 인증 실패가 핵심 탐지 신호입니다."
+    },
+    {
+      "name": "password_spraying_many_accounts",
+      "technique": "T1110.003",
+      "match": "규칙에 T1110 표시가 있고, 같은 출발 주소가 계정 5개 이상에 같은 비밀번호(또는 같은 간격) 로그인 실패를 넣음",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1110.003 Password Spraying: 잠금을 피하려고 하나의 비밀번호를 여러 계정에 넣으므로 한 출처의 다계정 인증 실패가 탐지 신호입니다."
+    },
+    {
+      "name": "low_volume_failures",
+      "technique": "T1110",
+      "match": "규칙에 T1110 표시가 있지만 실패가 3~19건으로 적거나, 실패 뒤 성공했거나, 간격이 고르지 않음",
+      "action": "alert",
+      "evidence": "MITRE ATT&CK T1110 탐지(DS0002 User Account Authentication): 인증 실패는 기록하되, 적은 횟수나 실패 뒤 성공은 사용자 실수와 구별되지 않아 사람 확인이 필요합니다."
+    }
+  ]
+}

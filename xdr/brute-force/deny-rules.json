@@ -1,0 +1,125 @@
+{
+  "schema": "aleph.xdr.deny-rules.v1",
+  "moduleKey": "brute-force",
+  "rules": [
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "203.0.113.10",
+      "expiresAt": "2026-09-27T01:12:40.000Z",
+      "evidenceAlertIds": [
+        "bf-01",
+        "bf-02"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 48건 연속 (T1110.001)",
+        "password_spraying_many_accounts: 한 주소가 계정 8개에 대입 (T1110.003)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "198.51.100.20",
+      "expiresAt": "2026-09-27T01:14:02.000Z",
+      "evidenceAlertIds": [
+        "bf-03"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 36건 연속 (T1110.001)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "192.0.2.30",
+      "expiresAt": "2026-09-27T01:20:11.000Z",
+      "evidenceAlertIds": [
+        "bf-04"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 52건 연속 (T1110.001)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "203.0.113.21",
+      "expiresAt": "2026-09-27T01:21:00.000Z",
+      "evidenceAlertIds": [
+        "bf-05"
+      ],
+      "reasons": [
+        "password_spraying_many_accounts: 한 주소가 계정 20개에 대입 (T1110.003)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "198.51.100.44",
+      "expiresAt": "2026-09-27T03:02:15.000Z",
+      "evidenceAlertIds": [
+        "bf-06"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 61건 연속 (T1110.001)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "203.0.113.15",
+      "expiresAt": "2026-09-27T03:05:40.000Z",
+      "evidenceAlertIds": [
+        "bf-07"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 40건 연속 (T1110.001)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "192.0.2.18",
+      "expiresAt": "2026-09-27T05:10:02.000Z",
+      "evidenceAlertIds": [
+        "bf-08"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 70건 연속 (T1110.001)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "198.51.100.8",
+      "expiresAt": "2026-09-27T06:22:18.000Z",
+      "evidenceAlertIds": [
+        "bf-09"
+      ],
+      "reasons": [
+        "password_spraying_many_accounts: 한 주소가 계정 15개에 대입 (T1110.003)"
+      ]
+    },
+    {
+      "ruleId": "xdr.brute_force.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_brute_force_source",
+      "srcip": "203.0.113.40",
+      "expiresAt": "2026-09-27T07:40:01.000Z",
+      "evidenceAlertIds": [
+        "bf-10"
+      ],
+      "reasons": [
+        "rapid_failures_same_source: 같은 주소 로그인 실패 90건 연속 (T1110.001)"
+      ]
+    }
+  ]
+}

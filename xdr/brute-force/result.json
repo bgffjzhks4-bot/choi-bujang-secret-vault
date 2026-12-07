@@ -1,0 +1,179 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "brute-force",
+  "decisions": [
+    {
+      "alertId": "bf-01",
+      "action": "block",
+      "confidence": 0.95,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 48건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-02",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "password_spraying_many_accounts: 한 주소가 계정 8개에 대입 (T1110.003)"
+    },
+    {
+      "alertId": "bf-03",
+      "action": "block",
+      "confidence": 0.88,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 36건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-04",
+      "action": "block",
+      "confidence": 0.95,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 52건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-05",
+      "action": "block",
+      "confidence": 0.95,
+      "reason": "password_spraying_many_accounts: 한 주소가 계정 20개에 대입 (T1110.003)"
+    },
+    {
+      "alertId": "bf-06",
+      "action": "block",
+      "confidence": 0.96,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 61건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-07",
+      "action": "block",
+      "confidence": 0.88,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 40건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-08",
+      "action": "block",
+      "confidence": 0.97,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 70건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-09",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "password_spraying_many_accounts: 한 주소가 계정 15개에 대입 (T1110.003)"
+    },
+    {
+      "alertId": "bf-10",
+      "action": "block",
+      "confidence": 0.99,
+      "reason": "rapid_failures_same_source: 같은 주소 로그인 실패 90건 연속 (T1110.001)"
+    },
+    {
+      "alertId": "bf-11",
+      "action": "alert",
+      "confidence": 0.53,
+      "reason": "low_volume_failures: 실패 뒤 성공, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-12",
+      "action": "alert",
+      "confidence": 0.6,
+      "reason": "low_volume_failures: 실패 뒤 성공, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-13",
+      "action": "alert",
+      "confidence": 0.5,
+      "reason": "low_volume_failures: 실패 3건, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-14",
+      "action": "alert",
+      "confidence": 0.57,
+      "reason": "low_volume_failures: 실패 5건, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-15",
+      "action": "alert",
+      "confidence": 0.61,
+      "reason": "low_volume_failures: 실패 4건, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-16",
+      "action": "alert",
+      "confidence": 0.5,
+      "reason": "low_volume_failures: 실패 3건, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-17",
+      "action": "alert",
+      "confidence": 0.53,
+      "reason": "low_volume_failures: 실패 뒤 성공, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-18",
+      "action": "alert",
+      "confidence": 0.7,
+      "reason": "low_volume_failures: 간격 불규칙, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-19",
+      "action": "alert",
+      "confidence": 0.55,
+      "reason": "low_volume_failures: 실패 3건, 사람 확인 필요 (T1110)"
+    },
+    {
+      "alertId": "bf-20",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-21",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-22",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-23",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-24",
+      "action": "record",
+      "confidence": 0.09,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-25",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-26",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-27",
+      "action": "record",
+      "confidence": 0.09,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    },
+    {
+      "alertId": "bf-28",
+      "action": "record",
+      "confidence": 0.11,
+      "reason": "패턴 해당 없음: 정상 로그인·세션 이벤트"
+    }
+  ],
+  "counts": {
+    "block": 10,
+    "alert": 9,
+    "record": 9
+  }
+}

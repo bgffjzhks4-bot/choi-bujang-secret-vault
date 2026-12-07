@@ -112,3 +112,17 @@
 1. SQL Editor에서 `supabase/step5-revoke.sql`의 [A] 대조 쿼리 → [B] 적용 → [A] 대조 쿼리 순서로 실행합니다.
 2. 푸시해 배포한 뒤 강력 새로고침(⌘⌥R)하고 A·B로 다시 로그인합니다. 예전 화면의 로그인 상태는 새 방식에서 유지되지 않습니다.
 3. 확인: 브라우저 개발자 도구 네트워크 탭에서 `/api/`만 호출되는지, A는 자기 메모를 쓰고 B·무로그인 요청은 거부되는지, 원본 주소를 공개 키로 직접 불러도 메모가 없는지 봅니다.
+
+## 보너스 xdr-01: 무차별 로그인 공격을 잡아 냅니다
+
+`xdr/brute-force/`에 MITRE ATT&CK T1110 근거로 Wazuh 경보를 판단하는 부품을 만들었습니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `read-alerts.mjs` | 확인용. 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑고 비밀값처럼 보이는 값은 가립니다. `node xdr/brute-force/read-alerts.mjs` |
+| `patterns.json` | 패턴 3개(같은 주소 연속 실패 T1110.001, 다계정 대입 T1110.003, 적은 실패 T1110)와 근거 한 줄씩 |
+| `decide.mjs` | import·파일 접근·네트워크 없이 `decide(alert)` → `{action, confidence, reason}`. 확신도 0.85 이상 block, 0.5 이상 alert, 그 아래 record |
+| `respond.mjs` | block 후보만 출발 주소별 임시 거부 규칙(`deny-rules.json`, 만료 시각·근거 경보 번호 포함)으로 만들고, block·alert를 `xdr/alerts.log`에 한 줄씩 쌓습니다. 정상 이벤트가 나온 주소는 막지 않습니다. `xdrPrecheck()`는 판정기 앞에 끼우는 확인 단계이며 `src/decider.mjs`의 기존 규칙은 고치지 않았습니다. `node xdr/brute-force/respond.mjs` |
+| `result.json` | `npm run xdr:run -- brute-force` 결과 |
+
+시험 경보 결과: block 10 · alert 9 · record 9. 정상 이벤트를 block 한 경우는 없습니다. 현재 판정 요청 계약에는 출발 주소가 없어, 실제 연결은 엔진이 확인된 주소를 넘겨 줄 때 `xdrPrecheck()`로 합니다.
