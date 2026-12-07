@@ -99,3 +99,16 @@
 1. Supabase에서 시험 계정 A·B를 만들고(Auto Confirm), 로컬 SQL로 소유자를 연결합니다.
 2. SQL Editor에서 `supabase/step4-rls.sql`을 실행하고 [A] 대조 쿼리 결과를 확인합니다.
 3. 푸시해 배포한 뒤 B로 로그인해 A 메모가 안 보이는지, A·B가 각자 자기 메모를 추가·수정·삭제하는지 확인합니다.
+
+## 5단계: 자료 요청을 서버 한곳으로 모았습니다
+
+- **브라우저 직접 자료 호출 점검**: 화면 코드에서 메모 자료를 Supabase에 직접 읽거나 고치는 곳은 없었습니다. 메모 읽기·추가·수정·삭제는 처음부터 `/api/notes` 서버 함수로만 했습니다.
+- **원본 직접 권한 회수** (`supabase/step5-revoke.sql`): `notes`에서 `PUBLIC, anon, authenticated`의 모든 권한을 회수했습니다. 서버 함수용 `service_role` 권한과 RLS는 유지합니다. 적용 후 대조 결과: anon·authenticated는 SELECT·INSERT·UPDATE·DELETE 모두 false, service_role만 true입니다. 공개 키와 시험 계정 토큰으로 원본 주소(`originalApiUrl`)를 직접 불러도 메모를 읽거나 고칠 수 없습니다.
+- **로그인도 서버 함수로**: `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`이 서버 안에서 Supabase Auth 공식 SDK로 로그인·연장·로그아웃합니다(`src/auth-server.mjs`). 화면 코드에는 Supabase 주소·공개 키·SDK가 없고 브라우저는 이 사이트의 `/api/` 경로만 부릅니다.
+- 메모 API의 로그인 토큰 검사(`src/verify-login.mjs`)와 소유자 검사는 그대로입니다. `aleph.config.json`의 `step`은 5이고, `allowedRoutes`에는 메모 경로 5개와 로그인 경로 3개를 적었습니다.
+
+### 다시 실행하는 방법
+
+1. SQL Editor에서 `supabase/step5-revoke.sql`의 [A] 대조 쿼리 → [B] 적용 → [A] 대조 쿼리 순서로 실행합니다.
+2. 푸시해 배포한 뒤 강력 새로고침(⌘⌥R)하고 A·B로 다시 로그인합니다. 예전 화면의 로그인 상태는 새 방식에서 유지되지 않습니다.
+3. 확인: 브라우저 개발자 도구 네트워크 탭에서 `/api/`만 호출되는지, A는 자기 메모를 쓰고 B·무로그인 요청은 거부되는지, 원본 주소를 공개 키로 직접 불러도 메모가 없는지 봅니다.

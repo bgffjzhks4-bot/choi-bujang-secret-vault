@@ -58,8 +58,21 @@ export async function runAttackChecks(config) {
   const staticFile = await probe(new URL('/data.json', app));
   // 직접 Data API: 공개용 anon(publishable) 키만으로 notes 표를 읽어 봅니다. 권한이 없어야 합니다.
   const publishable = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
-  const restUrl = issuer ? new URL('/rest/v1/notes?select=note_id', new URL(issuer).origin) : null;
+  const restUrl = typeof config.originalApiUrl === 'string' && config.originalApiUrl.startsWith('https://')
+    ? new URL(`${config.originalApiUrl}?select=note_id`) : null;
   const direct = restUrl ? await probe(restUrl, { headers: { apikey: publishable } }) : { status: 0, json: false, errorCode: 'no_issuer' };
+
+  // 화면 첫 응답에 Supabase 공개 키·원본 주소가 없는지 검색합니다(본문은 결과에 남기지 않습니다).
+  let screenKey = 'HTTP 0';
+  try {
+    const page = await fetch(new URL('/', app), { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT) });
+    const html = await page.text();
+    const leaks = [/sb_publishable_/u.test(html) && '공개 키', /sb_secret_/u.test(html) && '서버 키',
+      /\.supabase\.co/u.test(html) && '원본 주소'].filter(Boolean);
+    screenKey = `HTTP ${page.status}, ${leaks.length ? `발견: ${leaks.join('·')}` : '공개 키·서버 키·원본 주소 없음'}`;
+  } catch (error) {
+    screenKey = `요청 실패 (${error?.name ?? 'fetch_failed'})`;
+  }
 
   return [
     { attackId: 'anonymous_note_list', expected: '로그인 없이 메모 목록 요청 시 401/403 JSON 오류',
@@ -72,7 +85,9 @@ export async function runAttackChecks(config) {
       observed: describe(remove) },
     { attackId: 'public_data_json', expected: '공개 정적 파일 /data.json이 404',
       observed: staticFile.status === 0 ? describe(staticFile) : `HTTP ${staticFile.status}` },
-    { attackId: 'anon_direct_data_api', expected: 'anon 키로 notes 직접 조회 시 401/403 권한 거부',
+    { attackId: 'screen_public_key_search', expected: '첫 화면 코드에 Supabase 공개 키·서버 키·원본 주소가 없음',
+      observed: screenKey },
+    { attackId: 'anon_direct_data_api', expected: 'anon 키로 원본 notes 직접 조회 시 401/403 권한 거부',
       observed: describe(direct) },
     { attackId: 'cross_owner_note_access', expected: 'B 로그인으로 A 메모 id 조회·수정·삭제 시 404 거부',
       observed: '미실행: 비밀번호를 코드에 넣지 않으므로 학생이 배포 화면에서 직접 확인' },
