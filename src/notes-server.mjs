@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import config from '../aleph.config.json' with { type: 'json' };
 import { createLoginVerifier } from './verify-login.mjs';
+import { noteResourceId, noticeResourceId } from './resources.mjs';
 
 // 3단계 자료 API 공통 부분: 로그인 토큰 검사와 서버 전용 DB 연결.
 // 사용자 ID는 서버가 검사한 토큰에서만 꺼냅니다. 브라우저가 보낸 userId·role은 쓰지 않습니다.
@@ -84,7 +85,24 @@ export function noteInput(body, { partial = false } = {}) {
   return Object.keys(out).length ? out : null;
 }
 
-export const toNote = row => ({ id: row.note_id, title: row.title, body: row.content });
+export const toNote = row => ({ id: row.note_id, resourceId: noteResourceId(row.note_id),
+  title: row.title, body: row.content });
+export const toNotice = notice => ({ id: notice.id, resourceId: noticeResourceId(notice.id),
+  title: notice.title, body: notice.body });
+
+// 8단계 제작 3: 거부 사유를 짧게 남깁니다. 토큰·메모 본문·사용자 번호 원문은 남기지 않습니다.
+export function denyLog(reason, detail = '') {
+  console.warn(`거부: ${reason}${detail ? ` (${detail})` : ''}`);
+}
+
+// 강사 권한은 요청 본문·화면 메뉴의 role이 아니라 서버에 저장된 설정(INSTRUCTOR_USER_IDS)으로만 확인합니다.
+// Vercel 환경 변수에 강사 사용자 번호를 쉼표로 적습니다. 비어 있으면 아무도 강사가 아닙니다(기본 거부).
+export function isInstructor(login) {
+  if (!login || login.kind !== 'student' || !UUID.test(login.userId ?? '')) return false;
+  const ids = String(process.env.INSTRUCTOR_USER_IDS ?? '').split(',')
+    .map(v => v.trim().toLowerCase()).filter(v => UUID.test(v));
+  return ids.includes(login.userId.toLowerCase());
+}
 
 export function dbError(response, error, label) {
   console.error(label, error?.code ?? 'unknown');

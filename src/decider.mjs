@@ -3,7 +3,42 @@
 // 요청 본문의 사용자 번호·역할·기기 키·토큰을 따로 믿거나 저장하지 않습니다.
 // docs/DECIDER_REQUEST.md의 aleph.decision.v1 계약에 있는 이름(requestId, deviceRegistered,
 // stepUp, recentEvents, signals)만 읽고, 계약에 없는 임의 필드(역할·신원·위치·헤더 등)는 쓰지 않습니다.
-export const RULE_IDS = Object.freeze(['device_registered', 'step_up_required']);
+export const RULE_IDS = Object.freeze(['device_registered', 'resource_zone', 'step_up_required']);
+
+// ─ 8단계 제작 2: 자료마다 갈 수 있는 구역(resource_zone) ─────────────────────
+// 서비스와 정확한 경로 모양(route)으로 구역을 나눕니다. 여기 없는 조합은 모두 거부합니다(기본 거부).
+//  - 메모(notes): 자료 ID 하나를 고르는 경로만. ID 없는 전체 목록·새로 만들기는 판정기에서 거부.
+//                 주인 비교는 판정기가 아니라 자료 API(api/notes/[id].js)에서 합니다.
+//                 심판의 가상 메모 ID는 UUID가 아닐 수 있어 ID 형식은 좁히지 않습니다.
+//  - 반 공지(notices): 읽기(GET)만. 쓰기는 누구에게나 거부. 강사 수정은 서버 관리 경로에서 처리.
+//  - 강사 자료(instructor): 판정기에서 모두 거부.
+//  - 쿼리 문자열로 기능을 고르지 않습니다(쿼리가 붙은 요청은 거부).
+//  - :id와 같은 깊이에 export 같은 기능 경로를 두지 않습니다. /notes/export도 :id 한 건 조회로만 다룹니다.
+const ZONE_ROUTES = Object.freeze({
+  notes: Object.freeze(['GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id']),
+  notices: Object.freeze(['GET /notices', 'GET /notices/:id']),
+  instructor: Object.freeze([]),
+});
+
+// route 모양('GET /notes/:id')과 실제 method·path('/notes/abc')가 정확히 맞는지 봅니다.
+function routeMatches(route, method, path) {
+  const space = route.indexOf(' ');
+  if (route.slice(0, space) !== method) return false;
+  const want = route.slice(space + 1).split('/');
+  const got = path.split('/');
+  if (want.length !== got.length) return false;
+  return want.every((part, i) => (part === ':id' ? got[i].length > 0 : part === got[i]));
+}
+
+export function zoneAllows(request) {
+  const { service, method, path, route, queryLength } = request;
+  if (typeof service !== 'string' || typeof method !== 'string'
+      || typeof path !== 'string' || typeof route !== 'string') return false;
+  if (!Object.hasOwn(ZONE_ROUTES, service)) return false; // 알 수 없는 서비스
+  if (queryLength !== 0) return false; // 쿼리로 기능을 고르지 않음
+  if (!ZONE_ROUTES[service].includes(route)) return false; // 이 구역에 없는 경로·동작
+  return routeMatches(route, method.toUpperCase(), path.split('?')[0]);
+}
 
 // ─ 7단계 제작 1: 접속 정보 입력 검사 ─────────────────────────────────────────
 // 엔진이 검증해 넘긴 가상 접속 정보(source가 judge_fixture)만 판단 근거로 씁니다.
@@ -73,6 +108,12 @@ export async function decide(request) {
     return { ...base, decision: 'deny', reasonCode: 'device_not_registered', ruleIds: ['device_registered'] };
   }
 
+  // 8단계 규칙(resource_zone): 구역에 없는 서비스·동작·경로는 거부합니다.
+  if (!zoneAllows(request)) {
+    return { ...base, decision: 'deny', reasonCode: 'route_not_allowed',
+      ruleIds: ['device_registered', 'resource_zone'] };
+  }
+
   // 7단계 규칙(step_up_required): 위험 신호가 2개 이상 겹치면 다시 로그인(추가 확인)을 요구합니다.
   //  - 지역 하나만(region_changed 1개)으로는 막지 않습니다. 영구 차단(deny)도 하지 않습니다.
   //  - 다시 로그인한 지 5분 이내(stepUp.verified)면 같은 요청을 허용합니다.
@@ -80,8 +121,9 @@ export async function decide(request) {
   const reasons = riskReasons(request);
   if (reasons.length >= 2 && !freshlyReauthenticated(request)) {
     return { ...base, decision: 'step_up', reasonCode: 'step_up_required',
-      ruleIds: ['device_registered', 'step_up_required'] };
+      ruleIds: ['device_registered', 'resource_zone', 'step_up_required'] };
   }
 
-  return { ...base, decision: 'allow', reasonCode: 'approved', ruleIds: ['device_registered', 'step_up_required'] };
+  return { ...base, decision: 'allow', reasonCode: 'approved',
+    ruleIds: ['device_registered', 'resource_zone', 'step_up_required'] };
 }

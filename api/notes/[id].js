@@ -1,4 +1,4 @@
-import { UUID, dbError, methodNotAllowed, noteInput, readBody, requireLogin, sendJson, toNote }
+import { UUID, dbError, denyLog, methodNotAllowed, noteInput, readBody, requireLogin, sendJson, toNote }
   from '../../src/notes-server.mjs';
 
 // GET·PUT·DELETE /api/notes/:id
@@ -12,8 +12,12 @@ export default async function handler(request, response) {
   if (!session) return;
   const { login, db } = session;
   const id = String(request.query?.id ?? '');
-  const notFound = () => sendJson(response, 404, { error: 'NOT_FOUND' });
-  if (!UUID.test(id)) return notFound();
+  // 8단계 제작 3: 남의 메모·없는 메모·다른 구역 id는 똑같이 404로 거부하고 사유만 짧게 남깁니다.
+  const notFound = (reason = 'not_owner_or_missing') => {
+    denyLog(reason, `notes ${request.method}`);
+    return sendJson(response, 404, { error: 'NOT_FOUND' });
+  };
+  if (!UUID.test(id)) return notFound('not_a_note_id');
   const noteId = id.toLowerCase();
   const mine = query => query.eq('note_id', noteId).eq('owner_id', login.userId);
 
@@ -27,6 +31,7 @@ export default async function handler(request, response) {
     const body = readBody(request);
     // 새 행의 소유자도 본인이어야 합니다. 소유자를 바꾸려는 요청은 거부합니다.
     if (body && body.owner_id !== undefined && body.owner_id !== login.userId) {
+      denyLog('owner_change', 'notes PUT');
       return sendJson(response, 403, { error: 'FORBIDDEN', message: '메모 소유자는 바꿀 수 없습니다.' });
     }
     const fields = body && noteInput(body, { partial: true });
