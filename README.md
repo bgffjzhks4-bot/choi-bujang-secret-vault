@@ -456,3 +456,17 @@ MGM 리조트가 헬프데스크 전화 사칭에 뚫린 사고. 로그인 자�
 
 시험 경보 결과: **block 8 · alert 8 · record 8**. 정상 이벤트를 block 한 경우는 없습니다. T1543/T1053 표시가 있어도 평소 업데이트 예약(ps-18), 서명된 기존 서비스(ps-19), 기존 예약 작업(ps-23)은 record입니다. 다시 흘려 보면 막힌 것은 ps-01~08뿐입니다.
 
+## 보너스 xdr-05: 권한 가로채기를 잡아 냅니다
+
+`xdr/privilege/`에 MITRE ATT&CK T1068(권한 상승 악용)·T1078(정상 계정 도용) 근거로 권한 가로채기를 판단하는 부품을 만들었습니다. 판정기(`src/decider.mjs`)의 기존 규칙은 고치지 않았고, 판정기 앞 확인 단계(`xdrPrecheck`)로만 연결합니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `read-alerts.mjs` | 확인용. 시각·출발 주소·계정·규칙 수준·설명만 뽑고 비밀값처럼 보이는 값은 가립니다. 경보 26건 = 뽑은 줄 26줄. `node xdr/privilege/read-alerts.mjs` |
+| `patterns.json` | 패턴 4개와 근거 한 줄씩: 관리자 그룹 추가(block), 처음 보는 관리자 명령(block), 시간 밖 권한 사용(block), 강한 신호 1개 이하의 단일 변경(alert) |
+| `decide.mjs` | import·파일 접근·네트워크 없이 `decide(alert)`. T1068/T1078 표시가 있고 강한 신호(관리자 그룹 추가, 관리자 명령 실행, 관리자 권한으로 바뀐 세션, 다른 계정 권한, 방금·곧바로, 원격·처음 보는 주소, 여러 계정 동시 추가, 빠졌다 다시 관리자, 시간 밖) 2가지 이상이면 block. 취소·실패·관리자 그룹 아님·평소 주소처럼 약하면 alert, 표시가 없으면 record |
+| `respond.mjs` | block 후보만 **(계정 + 출발 주소)** 묶음의 임시 세션 회수 규칙(`deny-rules.json`, 시작 시각·만료 1시간·근거 경보 번호)으로 만들고 block·alert를 `xdr/alerts.log`에 쌓습니다. 같은 계정(user01 등)이라도 평소 주소의 정상 사용과 공격 이전 시각은 막지 않고, 정상 이벤트가 나온 묶음은 규칙에서 뺍니다. `node xdr/privilege/respond.mjs` |
+| `result.json` | `npm run xdr:run -- privilege` 결과 |
+
+시험 경보 결과: **block 9 · alert 8 · record 9**. 정상 이벤트를 block 한 경우는 없습니다. 다시 흘려 보면 막힌 것은 pv-01~09뿐이고, 수업용 관리 계정 admin01의 평소 로그인(pv-21)과 user01의 정상 로그인(pv-18)은 통과합니다.
+

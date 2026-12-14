@@ -1,0 +1,128 @@
+{
+  "schema": "aleph.xdr.deny-rules.v1",
+  "moduleKey": "privilege",
+  "rules": [
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user01",
+      "srcip": "203.0.113.11",
+      "startsAt": "2026-09-27T00:15:06.000Z",
+      "expiresAt": "2026-09-27T01:15:40.000Z",
+      "evidenceAlertIds": [
+        "pv-01",
+        "pv-02"
+      ],
+      "reasons": [
+        "admin_group_addition: 관리자 그룹 추가·원격·처음 보는 주소 (T1068/T1078)",
+        "unfamiliar_admin_command: 관리자 명령 실행·방금·곧바로 이어진 사용 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user02",
+      "srcip": "198.51.100.11",
+      "startsAt": "2026-09-27T01:03:12.000Z",
+      "expiresAt": "2026-09-27T02:03:12.000Z",
+      "evidenceAlertIds": [
+        "pv-03"
+      ],
+      "reasons": [
+        "unfamiliar_admin_command+admin_group_addition+off_hours_privilege_use: 관리자 명령 실행·원격·처음 보는 주소·시간 밖 권한 사용 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user03",
+      "srcip": "192.0.2.11",
+      "startsAt": "2026-09-27T01:19:08.000Z",
+      "expiresAt": "2026-09-27T02:19:08.000Z",
+      "evidenceAlertIds": [
+        "pv-04"
+      ],
+      "reasons": [
+        "admin_group_addition+unfamiliar_admin_command: 관리자 그룹 추가·관리자 명령 실행·방금·곧바로 이어진 사용 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user04",
+      "srcip": "203.0.113.17",
+      "startsAt": "2026-09-27T02:06:21.000Z",
+      "expiresAt": "2026-09-27T03:06:21.000Z",
+      "evidenceAlertIds": [
+        "pv-05"
+      ],
+      "reasons": [
+        "admin_group_addition: 관리자 그룹 추가·여러 계정 동시 추가 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user05",
+      "srcip": "198.51.100.17",
+      "startsAt": "2026-09-27T04:08:02.000Z",
+      "expiresAt": "2026-09-27T05:08:02.000Z",
+      "evidenceAlertIds": [
+        "pv-06"
+      ],
+      "reasons": [
+        "unfamiliar_admin_command+admin_group_addition: 관리자 권한으로 바뀐 세션·원격·처음 보는 주소 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user06",
+      "srcip": "192.0.2.17",
+      "startsAt": "2026-09-27T05:16:29.000Z",
+      "expiresAt": "2026-09-27T06:16:29.000Z",
+      "evidenceAlertIds": [
+        "pv-07"
+      ],
+      "reasons": [
+        "admin_group_addition+unfamiliar_admin_command+off_hours_privilege_use: 관리자 그룹 추가·관리자 명령 실행·시간 밖 권한 사용 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user07",
+      "srcip": "203.0.113.27",
+      "startsAt": "2026-09-27T06:02:18.000Z",
+      "expiresAt": "2026-09-27T07:02:18.000Z",
+      "evidenceAlertIds": [
+        "pv-08"
+      ],
+      "reasons": [
+        "unfamiliar_admin_command: 관리자 명령 실행·다른 계정의 권한 사용 (T1068/T1078)"
+      ]
+    },
+    {
+      "ruleId": "xdr.privilege.revoke_session",
+      "action": "revoke_session",
+      "reasonCode": "xdr_privilege_session_revoked",
+      "srcuser": "user08",
+      "srcip": "198.51.100.27",
+      "startsAt": "2026-09-27T06:33:07.000Z",
+      "expiresAt": "2026-09-27T07:33:07.000Z",
+      "evidenceAlertIds": [
+        "pv-09"
+      ],
+      "reasons": [
+        "admin_group_addition: 관리자 그룹 추가·빠졌다가 곧 다시 관리자 (T1068/T1078)"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "privilege",
+  "attack": "MITRE ATT&CK T1068 Exploitation for Privilege Escalation(권한 상승 악용), T1078 Valid Accounts(정상 계정 도용)",
+  "patterns": [
+    {
+      "name": "admin_group_addition",
+      "technique": "T1078",
+      "match": "평범한 계정이 관리자 그룹(administrators)에 추가되고, 원격·처음 보는 주소, 여러 계정 동시 추가, 빠졌다가 곧 다시 추가, 곧바로 관리자 명령 중 하나 이상이 겹침",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1078(T1098.007 Additional Local or Domain Groups 연계): 탈취한 정상 계정을 관리자 그룹에 넣어 권한을 넓히는 것이 정상 계정 도용의 전형입니다."
+    },
+    {
+      "name": "unfamiliar_admin_command",
+      "technique": "T1068",
+      "match": "관리자 명령이 실제로 실행됐고(실패·취소 아님), 방금 관리자가 된 계정·처음 보는 주소·다른 계정의 권한·관리자 권한으로 바뀐 세션 중 하나 이상이 겹침",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1068: 권한 상승 직후 처음 보는 관리자 명령을 실행하는 것은 상승한 권한을 악용하는 단계입니다."
+    },
+    {
+      "name": "off_hours_privilege_use",
+      "technique": "T1068/T1078",
+      "match": "수업·업무 시간 밖(업무처럼 보이지 않는 시각)에 관리자 권한 사용이나 관리자 그룹 변경이 있음",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1078 탐지(DS0028 Logon Session): 도용한 정상 계정은 평소와 다른 시각·주소에서 권한을 쓰는 경우가 많아 강한 이상 신호입니다."
+    },
+    {
+      "name": "single_privilege_change",
+      "technique": "T1068/T1078",
+      "match": "권한 상승 창·관리자 명령·그룹 변경이 1건뿐이고 강한 신호가 1개 이하(취소됨, 실패, 관리자 그룹 아님, 평소 주소, 이어진 명령 없음 등)",
+      "action": "alert",
+      "evidence": "MITRE ATT&CK T1068·T1078: 권한 관련 이벤트는 정상 관리 작업과 섞여 있어, 신호가 약하면 차단하지 않고 사람이 확인하도록 남깁니다."
+    }
+  ]
+}

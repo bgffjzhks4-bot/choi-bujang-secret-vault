@@ -1,0 +1,167 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "privilege",
+  "decisions": [
+    {
+      "alertId": "pv-01",
+      "action": "block",
+      "confidence": 0.9,
+      "reason": "admin_group_addition: 관리자 그룹 추가·원격·처음 보는 주소 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-02",
+      "action": "block",
+      "confidence": 0.9,
+      "reason": "unfamiliar_admin_command: 관리자 명령 실행·방금·곧바로 이어진 사용 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-03",
+      "action": "block",
+      "confidence": 0.91,
+      "reason": "unfamiliar_admin_command+admin_group_addition+off_hours_privilege_use: 관리자 명령 실행·원격·처음 보는 주소·시간 밖 권한 사용 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-04",
+      "action": "block",
+      "confidence": 0.93,
+      "reason": "admin_group_addition+unfamiliar_admin_command: 관리자 그룹 추가·관리자 명령 실행·방금·곧바로 이어진 사용 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-05",
+      "action": "block",
+      "confidence": 0.86,
+      "reason": "admin_group_addition: 관리자 그룹 추가·여러 계정 동시 추가 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-06",
+      "action": "block",
+      "confidence": 0.9,
+      "reason": "unfamiliar_admin_command+admin_group_addition: 관리자 권한으로 바뀐 세션·원격·처음 보는 주소 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-07",
+      "action": "block",
+      "confidence": 0.91,
+      "reason": "admin_group_addition+unfamiliar_admin_command+off_hours_privilege_use: 관리자 그룹 추가·관리자 명령 실행·시간 밖 권한 사용 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-08",
+      "action": "block",
+      "confidence": 0.9,
+      "reason": "unfamiliar_admin_command: 관리자 명령 실행·다른 계정의 권한 사용 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-09",
+      "action": "block",
+      "confidence": 0.86,
+      "reason": "admin_group_addition: 관리자 그룹 추가·빠졌다가 곧 다시 관리자 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-10",
+      "action": "alert",
+      "confidence": 0.54,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-11",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-12",
+      "action": "alert",
+      "confidence": 0.5,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-13",
+      "action": "alert",
+      "confidence": 0.54,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-14",
+      "action": "alert",
+      "confidence": 0.62,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-15",
+      "action": "alert",
+      "confidence": 0.54,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-16",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-17",
+      "action": "alert",
+      "confidence": 0.5,
+      "reason": "single_privilege_change: 강한 신호 없음 → 사람 확인 (T1068/T1078)"
+    },
+    {
+      "alertId": "pv-18",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-19",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-20",
+      "action": "record",
+      "confidence": 0.08,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-21",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-22",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-23",
+      "action": "record",
+      "confidence": 0.08,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-24",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-25",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    },
+    {
+      "alertId": "pv-26",
+      "action": "record",
+      "confidence": 0.08,
+      "reason": "패턴 해당 없음: 정상 계정 활동"
+    }
+  ],
+  "counts": {
+    "block": 9,
+    "alert": 8,
+    "record": 9
+  }
+}
