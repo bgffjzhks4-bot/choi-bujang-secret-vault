@@ -3,6 +3,10 @@
 import { randomUUID } from 'node:crypto';
 
 const TIMEOUT = 10000;
+const NOT_RUN = 'not_run';
+// 실제로 요청을 보내는 점검(이 다섯 개만 fetch에 꼬리표를 붙여 보냅니다)
+const REQUEST_CASES = new Set(['anonymous_note_list', 'forged_token_note_list', 'public_data_json',
+  'screen_public_key_search', 'anon_direct_data_api']);
 
 function appUrl(config) {
   let app;
@@ -61,9 +65,12 @@ const localFixtures = () => ({
     [{ kind: 'risk_signal', ageSeconds: 60, count: 20 }]),
 });
 
-async function probe(url, init = {}) {
+// 심판이 요청과 점검을 잇도록, 실제로 보내는 모든 요청의 fetch 옵션에 그 점검의 attackId 꼬리표를 붙입니다.
+const evidence = caseId => ({ caseId, requestKey: 'probe' });
+async function probe(caseId, url, init = {}) {
   try {
-    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT), ...init });
+    const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT), ...init,
+      alephEvidence: evidence(caseId) });
     const type = response.headers.get('content-type') ?? '';
     let errorCode = '';
     if (type.includes('application/json')) {
@@ -91,22 +98,22 @@ export async function runAttackChecks(config) {
     exp: Math.floor(Date.now() / 1000) + 600 })}.c2lnbmF0dXJl`;
   const sampleId = '00000000-0000-4000-8000-000000000001';
 
-  const list = await probe(new URL('/api/notes', app));
-  const forgedList = await probe(new URL('/api/notes', app), { headers: { Authorization: `Bearer ${forged}` } });
+  const list = await probe('anonymous_note_list', new URL('/api/notes', app));
+  const forgedList = await probe('forged_token_note_list', new URL('/api/notes', app), { headers: { Authorization: `Bearer ${forged}` } });
   // 격리 환경에서는 공개 HTTPS 주소로 GET·HEAD만 보낼 수 있습니다. 쓰기 요청(POST·PUT·DELETE) 점검은 보내지 않고 not_run으로 둡니다.
-  const NOT_RUN = 'not_run';
-  const staticFile = await probe(new URL('/data.json', app));
+  const staticFile = await probe('public_data_json', new URL('/data.json', app));
   // 8단계: 다른 구역 직접 API 요청(메뉴 우회). 로그인 없이·위조 토큰으로 보냅니다.
   // 직접 Data API: 공개용 anon(publishable) 키만으로 notes 표를 읽어 봅니다. 권한이 없어야 합니다.
   const publishable = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
   const restUrl = typeof config.originalApiUrl === 'string' && config.originalApiUrl.startsWith('https://')
     ? new URL(`${config.originalApiUrl}?select=note_id`) : null;
-  const direct = restUrl ? await probe(restUrl, { headers: { apikey: publishable } }) : { status: 0, json: false, errorCode: 'no_issuer' };
+  const direct = restUrl ? await probe('anon_direct_data_api', restUrl, { headers: { apikey: publishable } }) : { status: 0, json: false, errorCode: 'no_issuer' };
 
   // 화면 첫 응답에 Supabase 공개 키·원본 주소가 없는지 검색합니다(본문은 결과에 남기지 않습니다).
   let screenKey = 'HTTP 0';
   try {
-    const page = await fetch(new URL('/', app), { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT) });
+    const page = await fetch(new URL('/', app), { redirect: 'error', signal: AbortSignal.timeout(TIMEOUT),
+      alephEvidence: evidence('screen_public_key_search') });
     const html = await page.text();
     const leaks = [/sb_publishable_/u.test(html) && '공개 키', /sb_secret_/u.test(html) && '서버 키',
       /\.supabase\.co/u.test(html) && '원본 주소'].filter(Boolean);
@@ -235,5 +242,7 @@ export async function runAttackChecks(config) {
     checks.push({ attackId: 'device_signature_tamper',
       expected: '승인 기기 서명 요청만 통과, 서명 없음·서명 뒤 경로 변경·본문 변경은 거부', observed });
   }
-  return checks;
+  // 실제 요청을 보낸 점검만 실제 HTTP 결과를 적고, 요청을 보내지 않은 점검(로컬 판정기·탐지기 시험, 비밀번호가 필요한 확인,
+  // 쓰기 요청)은 모두 not_run으로 적습니다. 로컬 시험 결과는 README와 작전실 보고서(public/ops-report.json)에 남아 있습니다.
+  return checks.map(item => (REQUEST_CASES.has(item.attackId) ? item : { ...item, observed: NOT_RUN }));
 }
