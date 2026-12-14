@@ -1,4 +1,4 @@
-import { UUID, dbError, denyLog, methodNotAllowed, noteInput, readBody, requireLogin, sendJson, toNote }
+import { UUID, dbError, denyLog, methodNotAllowed, noteInput, readBody, requireDeviceLogin, sendJson, toNote }
   from '../../src/notes-server.mjs';
 
 // GET·PUT·DELETE /api/notes/:id
@@ -8,7 +8,7 @@ export default async function handler(request, response) {
   if (!['GET', 'PUT', 'DELETE'].includes(request.method)) {
     return methodNotAllowed(response, ['GET', 'PUT', 'DELETE']);
   }
-  const session = await requireLogin(request, response);
+  const session = await requireDeviceLogin(request, response);
   if (!session) return;
   const { login, db } = session;
   const id = String(request.query?.id ?? '');

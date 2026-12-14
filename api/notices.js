@@ -1,4 +1,4 @@
-import { methodNotAllowed, requireLogin, sendJson, toNotice, denyLog } from '../src/notes-server.mjs';
+import { methodNotAllowed, requireDeviceLogin, sendJson, toNotice, denyLog } from '../src/notes-server.mjs';
 import { NOTICES } from '../src/notices-data.mjs';
 
 // GET /api/notices : 반 공지 목록(읽기 전용). 로그인한 사람만 볼 수 있습니다.
@@ -8,7 +8,7 @@ export default async function handler(request, response) {
     denyLog('notice_write_on_read_route', request.method);
     return methodNotAllowed(response, ['GET']);
   }
-  const session = await requireLogin(request, response);
+  const session = await requireDeviceLogin(request, response);
   if (!session) return;
   return sendJson(response, 200, { notices: NOTICES.map(toNotice) });
 }

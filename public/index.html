@@ -3,7 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BYTE BACK | 점령된 자료실</title>
+  <title>BYTE BACK | 내 자료실</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#101a28">
+  <link rel="icon" href="/icon-192.png">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <style>
     :root { color-scheme: dark; font-family: system-ui, sans-serif; }
     body { margin: 0; min-height: 100vh; background: #101a28; color: #ecf4ff; }
@@ -33,13 +37,24 @@
     li button.danger { background: #f0a3b0; }
     li button.plain { background: #51667c; color: #ecf4ff; }
     li form { display: grid; gap: 8px; }
+    .device { margin: 18px 0; padding: 18px; border: 1px solid #51667c; border-radius: 14px; background: #16243a; }
+    .device h2 { margin: 0 0 8px; font-size: 20px; }
+    .device button { padding: 11px 14px; border: 0; border-radius: 10px; background: #8ad8df; color: #0d1622; font-weight: 700; font-size: 16px; cursor: pointer; }
+    .device button:disabled { opacity: .6; cursor: wait; }
+    .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 14px; font-weight: 700; background: #51667c; }
+    .badge.ok { background: #2f6b4f; }
+    .badge.wait { background: #6b5a2f; }
+    .small { font-size: 14px; color: #9fb3c9; }
+    .offline { margin: 12px 0; padding: 12px 16px; border-radius: 12px; background: #6b5a2f55; border: 1px solid #b89a4a; color: #ffe9b8; }
     .status { min-height: 1.4em; color: #8ad8df; font-size: 15px; margin: 4px 0; }
   </style>
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 5단계 자료 요청을 서버 한곳으로</div>
-    <h1>점령된 자료실</h1>
+    <div class="eyebrow">BYTE BACK · 11단계 나만의 접속 앱</div>
+    <h1>내 자료실</h1>
+    <p id="offline-banner" class="offline" role="status" hidden>지금은 오프라인이에요. 자료는 기기에 저장하지 않아서, 다시 연결된 뒤 로그인과 기기 승인을 거쳐야 보입니다.</p>
+    <p id="app-mode" class="small" hidden>설치한 앱으로 실행 중이에요. 앱을 설치한 것만으로는 기기 확인이 끝나지 않으며, 서버 승인이 필요합니다.</p>
     <p>메모는 공개 파일이 아니라 학습용 DB에 있고, 서버 함수가 읽어 옵니다. 아래 기록은 모두 실습을 위해 만든 가상 자료입니다.</p>
     <div class="notice">서버 API(/api/notes)는 로그인 토큰을 검사해 로그인하지 않은 요청을 거부합니다. 로그인과 메모 읽기·추가·수정·삭제는 모두 이 사이트의 서버 함수(/api/)로만 합니다. 로그인한 계정은 자기 가상 메모만 다룰 수 있고, 다른 계정의 메모는 거부됩니다.</div>
     <section class="auth" aria-labelledby="auth-title">
@@ -57,6 +72,13 @@
         <button id="logout-button" type="button">로그아웃</button>
       </div>
     </section>
+    <section id="device" class="device" aria-labelledby="device-title" hidden>
+      <h2 id="device-title">이 기기 승인</h2>
+      <p>상태: <span id="device-badge" class="badge">승인 전</span></p>
+      <p id="device-text" class="small">승인 전에는 자료를 보여 주지 않습니다. 버튼은 승인을 '요청'할 뿐이고, 승인 여부는 서버가 정합니다(방금 비밀번호로 로그인했는지 + 이 기기 키를 가지고 있는지 확인).</p>
+      <button id="device-button" type="button">이 기기 승인 요청</button>
+      <p class="small">기기 키는 이 창의 메모리에만 있고 꺼낼 수 없게 만들어집니다. 브라우저 저장소에 키나 로그인 토큰을 넣지 않아서, 새로고침하면 다시 로그인·승인해야 합니다.</p>
+    </section>
     <form id="note-form" class="editor" hidden>
       <h2>가상 메모 추가</h2>
       <input id="note-title" maxlength="200" placeholder="제목" required>
@@ -69,21 +91,13 @@
   <script type="module">
     // 5단계: 로그인·로그아웃도 우리 서버 함수(/api/auth/*)로만 합니다.
     // 화면 코드에는 Supabase 주소·공개 키가 없고, 브라우저는 /api/ 경로만 부릅니다.
-    const SESSION_KEY = 'aleph.session';
+    // 11단계: 로그인 토큰과 기기 키는 브라우저 저장소(localStorage 등)에 넣지 않고 이 창의 메모리에만 둡니다.
     let currentSession = null;
+    try { localStorage.removeItem('aleph.session'); } catch { /* 예전 단계에 저장된 토큰 지우기 */ }
 
-    function loadStoredSession() {
-      try {
-        const saved = JSON.parse(localStorage.getItem(SESSION_KEY) ?? 'null');
-        return saved?.access_token && saved?.refresh_token ? saved : null;
-      } catch { return null; }
-    }
     function storeSession(session) {
       currentSession = session;
-      try {
-        if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-        else localStorage.removeItem(SESSION_KEY);
-      } catch { /* 저장소를 못 쓰면 이 탭에서만 유지 */ }
+      if (!session) resetDevice();
       showSession(session);
     }
 
@@ -122,6 +136,7 @@
       signedIn.hidden = !loggedIn;
       authTitle.textContent = loggedIn ? '로그인 상태' : '로그인';
       userEmail.textContent = loggedIn ? (session.user?.email ?? '') : '';
+      deviceBox.hidden = !loggedIn;
     }
 
     loginForm.addEventListener('submit', async event => {
@@ -158,6 +173,71 @@
       if (token) await postJson('/api/auth/logout', {}, token).catch(() => {});
     });
 
+    // ─ 11단계: 기기 승인 ─────────────────────────────────────────────
+    // 키는 WebCrypto로 '꺼낼 수 없는' ECDSA P-256 키를 만들어 메모리에만 둡니다(공개키만 서버로 보냄).
+    // 서버가 승인하면 (사용자·기기) 승인증을 메모리에 두고, 모든 자료 요청에 기기 서명을 붙입니다.
+    const device = { keys: null, publicHeader: '', deviceId: '', grant: '', expiresAt: 0 };
+    const deviceBox = document.querySelector('#device');
+    const deviceBadge = document.querySelector('#device-badge');
+    const deviceText = document.querySelector('#device-text');
+    const deviceButton = document.querySelector('#device-button');
+    const b64url = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    const enc = new TextEncoder();
+    async function sha256hex(text) {
+      const digest = await crypto.subtle.digest('SHA-256', enc.encode(text));
+      return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+    async function signText(text) {
+      return b64url(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, device.keys.privateKey, enc.encode(text)));
+    }
+    function deviceApproved() { return Boolean(device.grant) && device.expiresAt * 1000 > Date.now(); }
+    function resetDevice() {
+      Object.assign(device, { keys: null, publicHeader: '', deviceId: '', grant: '', expiresAt: 0 });
+      showDevice('승인 전', '', '승인 전에는 자료를 보여 주지 않습니다. 버튼은 승인을 요청할 뿐이고, 승인 여부는 서버가 정합니다.');
+    }
+    function showDevice(label, kind, text) {
+      deviceBadge.textContent = label;
+      deviceBadge.className = `badge${kind ? ` ${kind}` : ''}`;
+      if (text) deviceText.textContent = text;
+    }
+    async function ensureDeviceKey() {
+      if (device.keys) return;
+      device.keys = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+      const jwk = await crypto.subtle.exportKey('jwk', device.keys.publicKey); // 공개키만 내보낼 수 있음
+      const pub = { kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y };
+      device.publicHeader = b64url(enc.encode(JSON.stringify(pub)));
+      device.deviceId = (await sha256hex(JSON.stringify({ crv: pub.crv, kty: pub.kty, x: pub.x, y: pub.y }))).slice(0, 16);
+    }
+    deviceButton.addEventListener('click', async () => {
+      if (!currentSession?.access_token) return;
+      deviceButton.disabled = true;
+      showDevice('승인 요청 중', 'wait', '서버가 이 기기를 확인하고 있어요.');
+      try {
+        await ensureDeviceKey();
+        const at = Date.now();
+        const signature = await signText(['aleph-device-approval-v1', device.deviceId, String(at)].join('\n'));
+        const token = await freshToken();
+        const result = await postJson('/api/devices', { publicKey: JSON.parse(new TextDecoder().decode(
+          Uint8Array.from(atob(device.publicHeader.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)))), at, signature }, token);
+        if (result.ok && result.data?.approved === true && result.data.deviceId === device.deviceId) {
+          device.grant = result.data.grant;
+          device.expiresAt = result.data.expiresAt;
+          showDevice('승인됨 (서버 확인)', 'ok', `서버가 이 기기(${device.deviceId})를 등록 기기로 확인했어요. 이 창을 닫거나 새로고침하면 다시 승인해야 합니다.`);
+          await loadNotes();
+        } else {
+          device.grant = '';
+          const why = result.data?.error === 'FRESH_LOGIN_REQUIRED'
+            ? '승인하려면 로그아웃 후 비밀번호로 다시 로그인해 주세요(15분 안 로그인만 인정).'
+            : '서버가 이 기기를 승인하지 않았어요. 자료는 계속 표시하지 않습니다.';
+          showDevice('승인 안 됨', '', why);
+        }
+      } catch {
+        device.grant = '';
+        showDevice('승인 안 됨', '', '승인 요청을 보내지 못했어요. 자료는 표시하지 않습니다.');
+      }
+      deviceButton.disabled = false;
+    });
+
     const list = document.querySelector('#notes');
     const noteForm = document.querySelector('#note-form');
     const noteStatus = document.querySelector('#note-status');
@@ -170,16 +250,35 @@
     function say(text) { noteStatus.textContent = text; }
 
     // 모든 자료 요청에 로그인 토큰(access token)을 붙입니다. 서버가 직접 검사합니다.
+    // 11단계: 승인된 기기만 자료를 요청하고, 요청마다 방법·경로·본문 해시·시각에 기기 서명을 붙입니다.
     async function api(path, options = {}) {
+      if (!deviceApproved()) throw new Error('기기 승인 전에는 자료를 요청하지 않습니다.');
       const token = await freshToken();
+      const method = (options.method ?? 'GET').toUpperCase();
+      const body = method === 'GET' || method === 'DELETE' ? '' : (options.body ?? '');
+      const at = Date.now();
+      const signature = await signText(['aleph-device-v1', method, new URL(path, location.origin).pathname,
+        await sha256hex(body), String(at), device.deviceId].join('\n'));
       const response = await fetch(path, {
         ...options,
         cache: 'no-store',
         headers: {
           ...(options.body ? { 'Content-Type': 'application/json' } : {}),
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          'X-Device-Key': device.publicHeader,
+          'X-Device-Grant': device.grant,
+          'X-Device-Time': String(at),
+          'X-Device-Signature': signature,
         },
       });
+      const errorCode = response.status === 401 || response.status === 403
+        ? (await response.clone().json().catch(() => ({}))).error : '';
+      if (String(errorCode).startsWith('DEVICE_')) {
+        device.grant = '';
+        showDevice('승인 안 됨', '', '서버가 기기 서명을 받아들이지 않았어요. 다시 승인을 요청해 주세요.');
+        list.replaceChildren();
+        throw new Error('기기 확인이 끝나지 않아 자료를 표시하지 않습니다.');
+      }
       if (response.status === 401) {
         storeSession(null);
         throw new Error('로그인이 확인되지 않았습니다. 다시 로그인해 주세요.');
@@ -253,6 +352,11 @@
         showMessage('로그인하면 가상 메모가 보입니다.');
         return;
       }
+      if (!deviceApproved()) {
+        noteForm.hidden = true;
+        showMessage('기기 승인 전에는 자료를 표시하지 않습니다. 위에서 「이 기기 승인 요청」을 눌러 주세요.');
+        return;
+      }
       noteForm.hidden = false;
       showMessage('가상 자료를 불러오는 중입니다.');
       try {
@@ -277,7 +381,16 @@
       } catch (error) { say(error.message); }
     });
 
-    storeSession(loadStoredSession());
+    // 오프라인 안내와 설치 앱 표시(설치 여부는 기기 승인 근거로 쓰지 않음)
+    const offlineBanner = document.querySelector('#offline-banner');
+    const showOnline = () => { offlineBanner.hidden = navigator.onLine; };
+    addEventListener('online', showOnline);
+    addEventListener('offline', showOnline);
+    showOnline();
+    if (matchMedia('(display-mode: standalone)').matches) document.querySelector('#app-mode').hidden = false;
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    storeSession(null);
     loadNotes();
   </script>
 </body>

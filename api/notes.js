@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { UUID, dbError, methodNotAllowed, noteInput, readBody, requireLogin, sendJson, toNote }
+import { UUID, dbError, methodNotAllowed, noteInput, readBody, requireDeviceLogin, sendJson, toNote }
   from '../src/notes-server.mjs';
 
 // GET /api/notes  : 로그인 사용자(owner_id = 검증된 사용자 ID)의 메모 목록만
 // POST /api/notes : {id?,title,body} 추가. owner_id는 본문 값을 무시하고 서버가 검증한 사용자 ID로 저장
 export default async function handler(request, response) {
   if (!['GET', 'POST'].includes(request.method)) return methodNotAllowed(response, ['GET', 'POST']);
-  const session = await requireLogin(request, response);
+  const session = await requireDeviceLogin(request, response);
   if (!session) return;
   const { login, db } = session;
 

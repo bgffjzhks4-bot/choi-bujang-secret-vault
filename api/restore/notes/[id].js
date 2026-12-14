@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { UUID, dbError, denyLog, methodNotAllowed, requireLogin, sendJson, toNote } from '../../../src/notes-server.mjs';
+import { UUID, dbError, denyLog, methodNotAllowed, requireDeviceLogin, sendJson, toNote } from '../../../src/notes-server.mjs';
 
 // 10단계 제작 3: POST /api/restore/notes/:id
 // 비공개 사본(notes_backup)에서 그 메모 한 건만 되살립니다. 다른 메모와 감사 기록(restore_audit)은 건드리지 않습니다.
@@ -12,7 +12,7 @@ const hashOf = (title, content) => createHash('sha256').update(`${title}\n${cont
 
 export default async function handler(request, response) {
   if (request.method !== 'POST') return methodNotAllowed(response, ['POST']);
-  const session = await requireLogin(request, response);
+  const session = await requireDeviceLogin(request, response);
   if (!session) return;
   const { login, db } = session;
   const id = String(request.query?.id ?? '').toLowerCase();

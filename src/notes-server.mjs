@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import config from '../aleph.config.json' with { type: 'json' };
 import { createLoginVerifier } from './verify-login.mjs';
 import { noteResourceId, noticeResourceId } from './resources.mjs';
+import { checkDevice } from './device-auth.mjs';
 
 // 3단계 자료 API 공통 부분: 로그인 토큰 검사와 서버 전용 DB 연결.
 // 사용자 ID는 서버가 검사한 토큰에서만 꺼냅니다. 브라우저가 보낸 userId·role은 쓰지 않습니다.
@@ -52,6 +53,23 @@ export async function requireLogin(request, response) {
     return null;
   }
   return { login, db: ready.db };
+}
+
+// 11단계: 보호 자료는 로그인 + 승인된 기기의 요청 서명이 모두 맞아야 엽니다.
+export async function requireDeviceLogin(request, response) {
+  const session = await requireLogin(request, response);
+  if (!session) return null;
+  let result;
+  try { result = checkDevice(request, session.login); } catch {
+    sendJson(response, 500, { error: 'SERVER_NOT_CONFIGURED' });
+    return null;
+  }
+  if (!result.ok) {
+    denyLog(result.reason);
+    sendJson(response, result.status, { error: result.error, message: '승인된 기기의 서명이 필요합니다.' });
+    return null;
+  }
+  return { ...session, deviceId: result.deviceId };
 }
 
 export function methodNotAllowed(response, allowed) {

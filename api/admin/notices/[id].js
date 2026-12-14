@@ -1,4 +1,4 @@
-import { denyLog, isInstructor, methodNotAllowed, requireLogin, sendJson } from '../../../src/notes-server.mjs';
+import { denyLog, isInstructor, methodNotAllowed, requireDeviceLogin, sendJson } from '../../../src/notes-server.mjs';
 import { NOTICES } from '../../../src/notices-data.mjs';
 
 // PUT /api/admin/notices/:id : 강사의 공지 수정은 판정기가 아니라 이 서버 관리 경로에서 처리합니다.
@@ -7,7 +7,7 @@ import { NOTICES } from '../../../src/notices-data.mjs';
 // 지금 반 공지는 코드에 고정된 가상 자료라 저장소가 없으므로, 강사라도 501로 '저장 안 됨'을 알립니다.
 export default async function handler(request, response) {
   if (request.method !== 'PUT') return methodNotAllowed(response, ['PUT']);
-  const session = await requireLogin(request, response);
+  const session = await requireDeviceLogin(request, response);
   if (!session) return;
   if (!isInstructor(session.login)) {
     denyLog('not_instructor', 'admin notices PUT');
