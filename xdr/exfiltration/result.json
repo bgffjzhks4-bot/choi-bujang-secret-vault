@@ -1,0 +1,191 @@
+{
+  "schema": "aleph.xdr.result.v1",
+  "moduleKey": "exfiltration",
+  "decisions": [
+    {
+      "alertId": "ex-01",
+      "action": "block",
+      "confidence": 0.95,
+      "reason": "large_transfer_new_destination: 240MB · 처음 보는·외부 목적지·파일 50개 이상 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-02",
+      "action": "block",
+      "confidence": 0.97,
+      "reason": "large_transfer_new_destination+off_hours_archive_exfil: 180MB · 처음 보는·외부 목적지·업무·수업 시간 밖·압축 파일 연속·여러 목적지 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-03",
+      "action": "block",
+      "confidence": 0.88,
+      "reason": "c2_channel_bulk_transfer: 90MB · 같은 목적지 5번 이상 반복 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-04",
+      "action": "block",
+      "confidence": 0.94,
+      "reason": "large_transfer_new_destination: 120MB · 파일 50개 이상·평소 쓰지 않던 포트 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-05",
+      "action": "block",
+      "confidence": 0.89,
+      "reason": "large_transfer_new_destination: 70MB · 처음 보는·외부 목적지·파일 50개 이상 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-06",
+      "action": "block",
+      "confidence": 0.95,
+      "reason": "c2_channel_bulk_transfer+off_hours_archive_exfil: 210MB · 같은 목적지 5번 이상 반복·업무·수업 시간 밖 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-07",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "large_transfer_new_destination+off_hours_archive_exfil: 150MB · 처음 보는·외부 목적지·압축 파일 연속·여러 목적지 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-08",
+      "action": "block",
+      "confidence": 0.99,
+      "reason": "large_transfer_new_destination+c2_channel_bulk_transfer: 320MB · 처음 보는·외부 목적지·파일 50개 이상·자료실 전체 복사 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-09",
+      "action": "block",
+      "confidence": 0.92,
+      "reason": "large_transfer_new_destination+c2_channel_bulk_transfer: 80MB · 처음 보는·외부 목적지·같은 목적지 5번 이상 반복·명령 통로 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-10",
+      "action": "block",
+      "confidence": 0.94,
+      "reason": "large_transfer_new_destination+off_hours_archive_exfil: 110MB · 처음 보는·외부 목적지·압축 파일 연속·여러 목적지 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-11",
+      "action": "alert",
+      "confidence": 0.54,
+      "reason": "single_unusual_transfer: 약 8.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-12",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "single_unusual_transfer: 약 12.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-13",
+      "action": "alert",
+      "confidence": 0.5,
+      "reason": "single_unusual_transfer: 약 2.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-14",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "single_unusual_transfer: 약 0.4MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-15",
+      "action": "alert",
+      "confidence": 0.62,
+      "reason": "single_unusual_transfer: 약 3.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-16",
+      "action": "alert",
+      "confidence": 0.54,
+      "reason": "single_unusual_transfer: 약 15.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-17",
+      "action": "alert",
+      "confidence": 0.58,
+      "reason": "single_unusual_transfer: 약 6.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-18",
+      "action": "alert",
+      "confidence": 0.5,
+      "reason": "single_unusual_transfer: 약 0.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-19",
+      "action": "alert",
+      "confidence": 0.59,
+      "reason": "single_unusual_transfer: 약 0.1MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-20",
+      "action": "alert",
+      "confidence": 0.63,
+      "reason": "single_unusual_transfer: 약 5.0MB, 50MB 미만 → 사람 확인 (T1041/T1048)"
+    },
+    {
+      "alertId": "ex-21",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-22",
+      "action": "record",
+      "confidence": 0.08,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-23",
+      "action": "record",
+      "confidence": 0.19,
+      "reason": "패턴 해당 없음: 평소 목적지로 가는 작은 전송"
+    },
+    {
+      "alertId": "ex-24",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-25",
+      "action": "record",
+      "confidence": 0.08,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-26",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-27",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-28",
+      "action": "record",
+      "confidence": 0.08,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-29",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    },
+    {
+      "alertId": "ex-30",
+      "action": "record",
+      "confidence": 0.1,
+      "reason": "패턴 해당 없음: 정상 자료 이용"
+    }
+  ],
+  "counts": {
+    "block": 10,
+    "alert": 10,
+    "record": 10
+  }
+}

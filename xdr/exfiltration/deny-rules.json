@@ -1,0 +1,114 @@
+{
+  "schema": "aleph.xdr.deny-rules.v1",
+  "moduleKey": "exfiltration",
+  "rules": [
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "203.0.113.50",
+      "expiresAt": "2026-09-27T02:05:14.000Z",
+      "evidenceAlertIds": [
+        "ex-01",
+        "ex-03"
+      ],
+      "reasons": [
+        "large_transfer_new_destination: 240MB · 처음 보는·외부 목적지·파일 50개 이상 (T1041/T1048)",
+        "c2_channel_bulk_transfer: 90MB · 같은 목적지 5번 이상 반복 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "198.51.100.40",
+      "expiresAt": "2026-09-27T02:20:07.000Z",
+      "evidenceAlertIds": [
+        "ex-02",
+        "ex-04"
+      ],
+      "reasons": [
+        "large_transfer_new_destination+off_hours_archive_exfil: 180MB · 처음 보는·외부 목적지·업무·수업 시간 밖·압축 파일 연속·여러 목적지 (T1041/T1048)",
+        "large_transfer_new_destination: 120MB · 파일 50개 이상·평소 쓰지 않던 포트 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "203.0.113.55",
+      "expiresAt": "2026-09-27T03:04:26.000Z",
+      "evidenceAlertIds": [
+        "ex-05"
+      ],
+      "reasons": [
+        "large_transfer_new_destination: 70MB · 처음 보는·외부 목적지·파일 50개 이상 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "192.0.2.90",
+      "expiresAt": "2026-09-27T04:02:19.000Z",
+      "evidenceAlertIds": [
+        "ex-06"
+      ],
+      "reasons": [
+        "c2_channel_bulk_transfer+off_hours_archive_exfil: 210MB · 같은 목적지 5번 이상 반복·업무·수업 시간 밖 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "198.51.100.45",
+      "expiresAt": "2026-09-27T05:12:08.000Z",
+      "evidenceAlertIds": [
+        "ex-07"
+      ],
+      "reasons": [
+        "large_transfer_new_destination+off_hours_archive_exfil: 150MB · 처음 보는·외부 목적지·압축 파일 연속·여러 목적지 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "203.0.113.60",
+      "expiresAt": "2026-09-27T06:03:41.000Z",
+      "evidenceAlertIds": [
+        "ex-08"
+      ],
+      "reasons": [
+        "large_transfer_new_destination+c2_channel_bulk_transfer: 320MB · 처음 보는·외부 목적지·파일 50개 이상·자료실 전체 복사 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "203.0.113.61",
+      "expiresAt": "2026-09-27T07:08:12.000Z",
+      "evidenceAlertIds": [
+        "ex-09"
+      ],
+      "reasons": [
+        "large_transfer_new_destination+c2_channel_bulk_transfer: 80MB · 처음 보는·외부 목적지·같은 목적지 5번 이상 반복·명령 통로 (T1041/T1048)"
+      ]
+    },
+    {
+      "ruleId": "xdr.exfiltration.deny_destination",
+      "action": "deny",
+      "reasonCode": "xdr_exfiltration_destination",
+      "dstip": "198.51.100.46",
+      "expiresAt": "2026-09-27T08:01:05.000Z",
+      "evidenceAlertIds": [
+        "ex-10"
+      ],
+      "reasons": [
+        "large_transfer_new_destination+off_hours_archive_exfil: 110MB · 처음 보는·외부 목적지·압축 파일 연속·여러 목적지 (T1041/T1048)"
+      ]
+    }
+  ]
+}

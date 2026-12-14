@@ -1,0 +1,35 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "exfiltration",
+  "attack": "MITRE ATT&CK T1041 Exfiltration Over C2 Channel(명령 통로로 유출), T1048 Exfiltration Over Alternative Protocol(다른 프로토콜로 유출)",
+  "patterns": [
+    {
+      "name": "large_transfer_new_destination",
+      "technique": "T1048",
+      "match": "50MB 이상 대용량이 처음 보는·외부 목적지로 나가거나, 파일 50개 이상·같은 목적지 5번 이상 반복·평소에 쓰지 않던 포트가 겹침",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1048: 공격자는 평소 쓰지 않는 목적지·프로토콜로 많은 자료를 한꺼번에 내보내 탐지를 피합니다."
+    },
+    {
+      "name": "off_hours_archive_exfil",
+      "technique": "T1048",
+      "match": "50MB 이상 압축 파일 반출이 업무·수업 시간 밖이거나, 압축 파일이 연속·여러 목적지로 나감",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1048(T1560 Archive Collected Data 연계): 훔친 자료를 압축해 업무 시간 밖에 바깥으로 보내는 것이 대표적인 반출 방식입니다."
+    },
+    {
+      "name": "c2_channel_bulk_transfer",
+      "technique": "T1041",
+      "match": "명령 통로나 같은 바깥 목적지로 50MB 이상 큰 파일이 반복 전송되거나 자료실 전체가 복사됨",
+      "action": "block",
+      "evidence": "MITRE ATT&CK T1041: 공격자는 이미 열어 둔 명령 통로(C2)에 훔친 자료를 실어 보내므로, 같은 바깥 목적지로 큰 전송이 반복되는 것이 신호입니다."
+    },
+    {
+      "name": "single_unusual_transfer",
+      "technique": "T1041/T1048",
+      "match": "평소와 다른 전송이 있지만 50MB 미만이거나 1건뿐·실패·아직 전송 전(백업처럼 보임, 수업 자료 주소, 작은 파일)",
+      "action": "alert",
+      "evidence": "MITRE ATT&CK T1041·T1048 탐지(DS0029 Network Traffic): 바깥 전송은 정상 업무와 섞여 있어, 양이 적거나 1건뿐이면 막지 않고 사람이 확인하도록 남깁니다."
+    }
+  ]
+}

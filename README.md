@@ -470,3 +470,17 @@ MGM 리조트가 헬프데스크 전화 사칭에 뚫린 사고. 로그인 자�
 
 시험 경보 결과: **block 9 · alert 8 · record 9**. 정상 이벤트를 block 한 경우는 없습니다. 다시 흘려 보면 막힌 것은 pv-01~09뿐이고, 수업용 관리 계정 admin01의 평소 로그인(pv-21)과 user01의 정상 로그인(pv-18)은 통과합니다.
 
+## 보너스 xdr-06: 자료 빼돌리기를 잡아 냅니다
+
+`xdr/exfiltration/`에 MITRE ATT&CK T1041(명령 통로로 유출)·T1048(다른 프로토콜로 유출) 근거로 외부 반출을 판단하는 부품을 만들었습니다. 판정기(`src/decider.mjs`)의 기존 규칙은 고치지 않았고, 판정기 앞 확인 단계(`xdrPrecheck`)로만 연결합니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `read-alerts.mjs` | 확인용. 시각·출발 주소·계정·규칙 수준·설명만 뽑고 비밀값처럼 보이는 값은 가립니다. 경보 30건 = 뽑은 줄 30줄. `node xdr/exfiltration/read-alerts.mjs` |
+| `patterns.json` | 패턴 4개와 근거 한 줄씩: 처음 보는 목적지로 대용량(block), 시간 밖 압축 파일 반출(block), 명령 통로 대량 전송(block), 50MB 미만·1건·실패 같은 단일 전송(alert) |
+| `decide.mjs` | import·파일 접근·네트워크 없이 `decide(alert)`. T1041/T1048 표시가 있고 **50MB 이상**이며 강한 신호(처음 보는·외부 목적지, 파일 50개 이상, 안 쓰던 포트, 같은 목적지 5번 이상, 명령 통로, 자료실 전체 복사, 시간 밖, 압축 파일 연속·여러 목적지) 1가지 이상이면 block. 50MB 미만이거나 실패·아직 전송 전이면 alert, 표시가 없거나 수준 3 이하의 작은 동기화면 record |
+| `respond.mjs` | block 후보만 **목적지 주소**별 임시 거부 규칙(`deny-rules.json`, 만료 1시간·근거 경보 번호)으로 만들고 block·alert를 `xdr/alerts.log`에 쌓습니다. 정상 이벤트가 가는 목적지(자료실·수업 자료 주소)는 막지 않고, 출발 주소나 계정으로도 막지 않습니다. `node xdr/exfiltration/respond.mjs` |
+| `result.json` | `npm run xdr:run -- exfiltration` 결과 |
+
+시험 경보 결과: **block 10 · alert 10 · record 10**. 정상 이벤트를 block 한 경우는 없습니다. 다시 흘려 보면 막힌 것은 ex-01~10(목적지 8곳)뿐이고, 평소 목적지로 파일 수가 늘어난 ex-17과 정상 이용 20건은 통과합니다.
+
