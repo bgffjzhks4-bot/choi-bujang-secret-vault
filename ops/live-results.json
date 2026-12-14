@@ -1,0 +1,225 @@
+{
+  "status": "실행함",
+  "ranAt": "2026-12-14T17:07:37Z",
+  "origin": "https://choi-bujang-secret-vault-eosin.vercel.app",
+  "account": "시험 계정 A(승인 기기)",
+  "rows": [
+    {
+      "step": "3단계",
+      "kind": "금지",
+      "name": "로그인 없이 메모 목록",
+      "expected": "401",
+      "actual": "HTTP 401 UNAUTHORIZED",
+      "match": true,
+      "requestId": "2fba92d4",
+      "at": "2026-12-14T17:07:37Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "3단계",
+      "kind": "금지",
+      "name": "위조 토큰으로 메모 목록",
+      "expected": "401",
+      "actual": "HTTP 401 UNAUTHORIZED",
+      "match": true,
+      "requestId": "f862087a",
+      "at": "2026-12-14T17:07:37Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "2단계",
+      "kind": "금지",
+      "name": "공개 정적 파일 /data.json",
+      "expected": "404",
+      "actual": "HTTP 404",
+      "match": true,
+      "requestId": "fa0c0e48",
+      "at": "2026-12-14T17:07:37Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "5단계",
+      "kind": "금지",
+      "name": "첫 화면 코드의 공개 키·원본 주소",
+      "expected": "없음",
+      "actual": "발견",
+      "match": false,
+      "requestId": "-",
+      "at": "2026-12-14T17:07:37Z",
+      "deploy": "f32deb7",
+      "note": "화면에 새로 넣은 검사 코드 자신의 글자가 잡힌 오탐. 6650c2c에서 고친 뒤 다시 실측(아래 줄)"
+    },
+    {
+      "step": "11단계",
+      "kind": "금지",
+      "name": "로그인 토큰만, 기기 서명 없음",
+      "expected": "401 DEVICE_SIGNATURE_REQUIRED",
+      "actual": "HTTP 401 DEVICE_SIGNATURE_REQUIRED",
+      "match": true,
+      "requestId": "7130476b",
+      "at": "2026-12-14T17:07:37Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "11단계",
+      "kind": "금지",
+      "name": "서명 뒤 경로 변경",
+      "expected": "401 DEVICE_SIGNATURE_INVALID",
+      "actual": "HTTP 401 DEVICE_SIGNATURE_INVALID",
+      "match": true,
+      "requestId": "62d3f2d1",
+      "at": "2026-12-14T17:07:38Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "11단계",
+      "kind": "금지",
+      "name": "위조 승인증(미등록 기기)",
+      "expected": "403 DEVICE_NOT_APPROVED",
+      "actual": "HTTP 403 DEVICE_NOT_APPROVED",
+      "match": true,
+      "requestId": "f44df159",
+      "at": "2026-12-14T17:07:38Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "11단계",
+      "kind": "정상",
+      "name": "승인 기기 서명으로 내 메모 목록",
+      "expected": "200",
+      "actual": "HTTP 200 · 4건",
+      "match": true,
+      "requestId": "00532966",
+      "at": "2026-12-14T17:07:39Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "4단계",
+      "kind": "정상",
+      "name": "내 메모 한 건 읽기",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "match": true,
+      "requestId": "9bd48205",
+      "at": "2026-12-14T17:07:40Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "11단계",
+      "kind": "금지",
+      "name": "서명 뒤 수정 본문 변경",
+      "expected": "401 DEVICE_SIGNATURE_INVALID",
+      "actual": "HTTP 401 DEVICE_SIGNATURE_INVALID",
+      "match": true,
+      "requestId": "91d29976",
+      "at": "2026-12-14T17:07:40Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "4·8단계",
+      "kind": "금지",
+      "name": "A가 B의 메모 id 직접 조회",
+      "expected": "404",
+      "actual": "HTTP 404 NOT_FOUND",
+      "match": true,
+      "requestId": "e0eab2fd",
+      "at": "2026-12-14T17:07:41Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "4·8단계",
+      "kind": "금지",
+      "name": "A가 B의 메모 수정",
+      "expected": "404",
+      "actual": "HTTP 404 NOT_FOUND",
+      "match": true,
+      "requestId": "bf57b7ef",
+      "at": "2026-12-14T17:07:42Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "8단계",
+      "kind": "정상",
+      "name": "반 공지 목록 읽기",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "match": true,
+      "requestId": "afe655bf",
+      "at": "2026-12-14T17:07:42Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "8단계",
+      "kind": "금지",
+      "name": "반 공지 쓰기",
+      "expected": "405",
+      "actual": "HTTP 405 METHOD_NOT_ALLOWED",
+      "match": true,
+      "requestId": "38d5daf4",
+      "at": "2026-12-14T17:07:42Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "8단계",
+      "kind": "금지",
+      "name": "학생 계정으로 강사 공지 수정(본문 role 포함)",
+      "expected": "403",
+      "actual": "HTTP 403 FORBIDDEN",
+      "match": true,
+      "requestId": "18b5f1ac",
+      "at": "2026-12-14T17:07:43Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "10단계",
+      "kind": "금지",
+      "name": "A가 B 메모 사본 복원",
+      "expected": "404",
+      "actual": "HTTP 404 NOT_FOUND",
+      "match": true,
+      "requestId": "8989e94a",
+      "at": "2026-12-14T17:07:45Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "3단계",
+      "kind": "정상",
+      "name": "가상 메모 추가",
+      "expected": "201",
+      "actual": "HTTP 201",
+      "match": true,
+      "requestId": "031c5d21",
+      "at": "2026-12-14T17:07:46Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "3단계",
+      "kind": "정상",
+      "name": "방금 만든 가상 메모 삭제",
+      "expected": "200",
+      "actual": "HTTP 200",
+      "match": true,
+      "requestId": "26d7d5ce",
+      "at": "2026-12-14T17:07:47Z",
+      "deploy": "f32deb7"
+    },
+    {
+      "step": "5단계",
+      "kind": "금지",
+      "name": "첫 화면 코드의 공개 키·원본 주소(수정 뒤 재실측)",
+      "expected": "없음",
+      "actual": "없음",
+      "match": true,
+      "requestId": "-",
+      "at": "2026-12-14T17:08:48Z",
+      "deploy": "6650c2c"
+    }
+  ],
+  "notRun": [
+    "시험 계정 B로 B 메모 변조·삭제 뒤 복원(10단계)",
+    "탐지 결과에 따른 실제 회수 집행(9단계, 제공 엔진 몫)",
+    "판정기·탐지기의 반 엔진 경유 실측(6·7·9단계는 로컬 시험만)",
+    "anon 공개 키로 원본 DB 직접 조회(5단계, 이번 실측 표에 없음)",
+    "심판의 41종 공격 중 위 표에 없는 공격 전부"
+  ]
+}
