@@ -442,3 +442,17 @@ MGM 리조트가 헬프데스크 전화 사칭에 뚫린 사고. 로그인 자�
 
 시험 경보 결과: **block 8 · alert 8 · record 8**. 정상 이벤트를 block 한 경우는 없습니다. 다시 흘려 보면 막힌 것은 kc-01~08(원격 조회 구문)뿐이고 나머지 16건은 통과합니다.
 
+## 보너스 xdr-04: 몰래 심어진 프로그램을 찾아냅니다
+
+`xdr/persistence/`에 MITRE ATT&CK T1543(서비스 생성·변경)·T1053(예약 작업) 근거로 지속성 확보를 판단하는 부품을 만들었습니다. 판정기(`src/decider.mjs`)의 기존 규칙은 고치지 않았고, 판정기 앞 확인 단계(`xdrPrecheck`)로만 연결합니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `read-alerts.mjs` | 확인용. 시각·출발 주소·계정·규칙 수준·설명만 뽑고 비밀값처럼 보이는 값은 가립니다. 경보 24건 = 뽑은 줄 24줄. `node xdr/persistence/read-alerts.mjs` |
+| `patterns.json` | 패턴 4개와 근거 한 줄씩: 서명 없는 새 서비스(block), 낯선 예약 작업(block), 시작 폴더 추가(block), 강한 신호 1개 이하의 단일 변경(alert) |
+| `decide.mjs` | import·파일 접근·네트워크 없이 `decide(alert)`. 심는 방식(서비스 등록·예약 작업 생성·시작 폴더 추가)이 있고 강한 신호(서명 없음, 임시·시작 폴더 실행 파일, 평소 목록에 없음, 임의 이름, 3건 이상, 재부팅 생존, 수업 시간 밖, 여러 자동 실행 위치) 2가지 이상이면 block. 신호가 약하거나 「서명 확인 전」처럼 애매하면 alert. 기존·평소·서명된 항목이나 T1543/T1053 표시가 없으면 record |
+| `respond.mjs` | block 후보만 출발 주소별 임시 격리 규칙(`deny-rules.json`, 만료 1시간·근거 경보 번호)으로 만들고 block·alert를 `xdr/alerts.log`에 쌓습니다. 경보 24건이 모두 같은 PC 이름(`choi-bujang-pc`)이라 PC 이름으로 막으면 정상 사용자까지 막히므로, 출발 주소로만 막고 정상 이벤트가 나온 주소는 빼고, 계정(user01 등)으로도 막지 않습니다. `node xdr/persistence/respond.mjs` |
+| `result.json` | `npm run xdr:run -- persistence` 결과 |
+
+시험 경보 결과: **block 8 · alert 8 · record 8**. 정상 이벤트를 block 한 경우는 없습니다. T1543/T1053 표시가 있어도 평소 업데이트 예약(ps-18), 서명된 기존 서비스(ps-19), 기존 예약 작업(ps-23)은 record입니다. 다시 흘려 보면 막힌 것은 ps-01~08뿐입니다.
+

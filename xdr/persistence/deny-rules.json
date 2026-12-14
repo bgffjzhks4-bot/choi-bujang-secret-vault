@@ -1,0 +1,99 @@
+{
+  "schema": "aleph.xdr.deny-rules.v1",
+  "moduleKey": "persistence",
+  "rules": [
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "203.0.113.12",
+      "expiresAt": "2026-09-27T01:19:12.000Z",
+      "evidenceAlertIds": [
+        "ps-01",
+        "ps-02"
+      ],
+      "reasons": [
+        "unsigned_new_service: 서명 없음·임시·시작 폴더 실행 파일 (T1543/T1053)",
+        "unfamiliar_scheduled_task: 임시·시작 폴더 실행 파일·평소 목록에 없음·처음 봄·수업 시간 밖 실행 (T1543/T1053)"
+      ]
+    },
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "198.51.100.12",
+      "expiresAt": "2026-09-27T02:06:28.000Z",
+      "evidenceAlertIds": [
+        "ps-03"
+      ],
+      "reasons": [
+        "startup_folder_addition: 임시·시작 폴더 실행 파일·평소 목록에 없음·처음 봄 (T1543/T1053)"
+      ]
+    },
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "192.0.2.12",
+      "expiresAt": "2026-09-27T02:22:03.000Z",
+      "evidenceAlertIds": [
+        "ps-04"
+      ],
+      "reasons": [
+        "unsigned_new_service: 서명 없음·연속 3건 이상 (T1543/T1053)"
+      ]
+    },
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "203.0.113.19",
+      "expiresAt": "2026-09-27T03:09:17.000Z",
+      "evidenceAlertIds": [
+        "ps-05"
+      ],
+      "reasons": [
+        "unfamiliar_scheduled_task: 임시·시작 폴더 실행 파일·임의 문자열 이름 (T1543/T1053)"
+      ]
+    },
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "198.51.100.19",
+      "expiresAt": "2026-09-27T05:07:45.000Z",
+      "evidenceAlertIds": [
+        "ps-06"
+      ],
+      "reasons": [
+        "unsigned_new_service: 서명 없음·임시·시작 폴더 실행 파일 (T1543/T1053)"
+      ]
+    },
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "192.0.2.19",
+      "expiresAt": "2026-09-27T06:14:08.000Z",
+      "evidenceAlertIds": [
+        "ps-07"
+      ],
+      "reasons": [
+        "unfamiliar_scheduled_task+startup_folder_addition: 임시·시작 폴더 실행 파일·여러 자동 실행 위치가 같은 파일 (T1543/T1053)"
+      ]
+    },
+    {
+      "ruleId": "xdr.persistence.isolate_source",
+      "action": "deny",
+      "reasonCode": "xdr_persistence_source",
+      "srcip": "203.0.113.33",
+      "expiresAt": "2026-09-27T07:28:31.000Z",
+      "evidenceAlertIds": [
+        "ps-08"
+      ],
+      "reasons": [
+        "unsigned_new_service: 임시·시작 폴더 실행 파일·평소 목록에 없음·처음 봄·재부팅 생존 (T1543/T1053)"
+      ]
+    }
+  ]
+}
