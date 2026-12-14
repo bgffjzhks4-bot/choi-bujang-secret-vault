@@ -46,6 +46,14 @@
     .badge.wait { background: #6b5a2f; }
     .small { font-size: 14px; color: #9fb3c9; }
     .offline { margin: 12px 0; padding: 12px 16px; border-radius: 12px; background: #6b5a2f55; border: 1px solid #b89a4a; color: #ffe9b8; }
+    .ops { margin: 26px 0; padding: 18px; border: 1px solid #8ad8df; border-radius: 14px; background: #12202f; }
+    .ops h2 { margin: 0 0 8px; font-size: 20px; }
+    .ops h3 { margin: 16px 0 6px; font-size: 16px; color: #8ad8df; }
+    .ops table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .ops th, .ops td { border-bottom: 1px solid #2d4258; padding: 6px 4px; text-align: left; vertical-align: top; }
+    .ops .yes { color: #8be0a8; } .ops .no { color: #ffb3c0; } .ops .skip { color: #d8c27a; }
+    .ops button { padding: 9px 14px; border: 0; border-radius: 10px; background: #8ad8df; color: #0d1622; font-weight: 700; cursor: pointer; margin: 6px 6px 0 0; }
+    .ops-wrap { overflow-x: auto; }
     .status { min-height: 1.4em; color: #8ad8df; font-size: 15px; margin: 4px 0; }
   </style>
 </head>
@@ -87,6 +95,17 @@
     </form>
     <p id="note-status" class="status" role="status"></p>
     <ul id="notes" aria-live="polite"><li>가상 자료를 불러오는 중입니다.</li></ul>
+
+    <section id="ops" class="ops" aria-labelledby="ops-title">
+      <h2 id="ops-title">탈환 작전실</h2>
+      <p class="small">판정기 규칙·탐지·회수·복구 버전 요약과 실제 API 실측 결과를 따로 보여 줍니다. 화면 문구는 통과 근거가 아니며, 「실측」 칸만 실제 서버 응답입니다. 가상 메모 본문은 표시하지 않습니다.</p>
+      <div id="ops-summary" class="small">작전실 보고서를 불러오는 중입니다.</div>
+      <h3>실측 실행 (1~11단계 정상·금지 요청)</h3>
+      <p class="small">로그인하고 기기 승인을 마친 뒤 누르면, 이 배포의 API에 정상·금지 요청을 실제로 보내고 기대 결과·실제 결과·요청 ID(앞 8자리)·확인 시각을 표로 남깁니다. 시험용 가상 메모 한 건을 만들었다가 바로 지웁니다.</p>
+      <button id="ops-run" type="button" disabled>실측 실행 (기기 승인 뒤)</button>
+      <button id="ops-copy" type="button" hidden>결과 JSON 복사</button>
+      <div class="ops-wrap"><table id="ops-live" hidden><thead><tr><th>단계</th><th>요청</th><th>기대</th><th>실제</th><th>일치</th><th>요청 ID</th><th>시각</th></tr></thead><tbody></tbody></table></div>
+    </section>
   </main>
   <script type="module">
     // 5단계: 로그인·로그아웃도 우리 서버 함수(/api/auth/*)로만 합니다.
@@ -196,6 +215,8 @@
       showDevice('승인 전', '', '승인 전에는 자료를 보여 주지 않습니다. 버튼은 승인을 요청할 뿐이고, 승인 여부는 서버가 정합니다.');
     }
     function showDevice(label, kind, text) {
+      const runButton = document.querySelector('#ops-run');
+      if (runButton) runButton.disabled = kind !== 'ok';
       deviceBadge.textContent = label;
       deviceBadge.className = `badge${kind ? ` ${kind}` : ''}`;
       if (text) deviceText.textContent = text;
@@ -389,6 +410,101 @@
     showOnline();
     if (matchMedia('(display-mode: standalone)').matches) document.querySelector('#app-mode').hidden = false;
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+
+    // ─ 12단계: 탈환 작전실 ─────────────────────────────────────────
+    const opsSummary = document.querySelector('#ops-summary');
+    const mark = ok => (ok ? '<span class="yes">일치</span>' : '<span class="no">불일치</span>');
+    const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+    async function loadOpsReport() {
+      try {
+        const report = await fetch('/ops-report.json', { cache: 'no-store' }).then(r => r.json());
+        const d = report.decider.localChecks; const t = report.detection.localChecks;
+        const rows = report.live?.rows ?? [];
+        const liveDeny = rows.filter(r => r.kind === '금지'); const liveAllow = rows.filter(r => r.kind === '정상');
+        opsSummary.innerHTML = `
+          <p>검사한 커밋 <code>${esc(report.inspectedCommit.slice(0, 12))}</code> · 단계 ${esc(report.step)} · 보고서 생성 ${esc(report.generatedAt)}</p>
+          <table><tbody>
+          <tr><th>판정기 규칙</th><td>${esc(report.decider.ruleIds.join(', '))} — 로컬 시험 ${d.filter(c => c.match).length}/${d.length} 일치 <span class="skip">(실 API 아님)</span></td></tr>
+          <tr><th>탐지 사건</th><td>${esc(report.detection.rule)} — 로컬 시험 ${t.filter(c => c.match).length}/${t.length} 일치 <span class="skip">(실 API 아님)</span></td></tr>
+          <tr><th>회수 상태</th><td><span class="skip">${esc(report.revocation.status)}</span> — ${esc(report.revocation.detail)}</td></tr>
+          <tr><th>복구 버전</th><td>정책 ${esc(report.recovery.policyVersion)} (목록 해시 ${esc(report.recovery.policyManifestSha256)}…) · B 메모 사본 ${esc(report.recovery.noteBackup.noteId.slice(0, 8))}… ${esc(report.recovery.noteBackup.verified)} · B의 실제 복원 <span class="skip">${esc(report.recovery.noteBackup.liveRestoreByB)}</span></td></tr>
+          <tr><th>실측(실제 API)</th><td>${rows.length ? `${rows.length}건 · 금지 요청 거부 ${liveDeny.filter(r => r.match).length}/${liveDeny.length} · 정상 요청 허용 ${liveAllow.filter(r => r.match).length}/${liveAllow.length} · 확인 ${esc(report.live.ranAt ?? '')}` : '<span class="skip">미실행</span>'}</td></tr>
+          <tr><th>41종 공격</th><td>위 실측 표에 있는 요청만 실행했습니다. 심판의 41종 전체 목록은 받지 못해, 표에 없는 공격은 <span class="skip">미실행</span>이며 통과로 세지 않습니다.</td></tr>
+          </tbody></table>`;
+      } catch { opsSummary.textContent = '작전실 보고서를 불러오지 못했습니다(미실행으로 봅니다).'; }
+    }
+
+    // 실측: 요청마다 X-Request-Id를 붙이고, 상태 코드·오류 코드만 기록합니다(본문·토큰은 기록하지 않음).
+    const B_NOTE_ID = 'c2ccd93a-4033-4521-a06b-1416091d22a4';
+    async function probe(path, { method = 'GET', body, auth = 'none', sign = false, tamper } = {}) {
+      const requestId = crypto.randomUUID();
+      const headers = { 'X-Request-Id': requestId };
+      if (body !== undefined) headers['Content-Type'] = 'application/json';
+      if (auth === 'real') headers.Authorization = `Bearer ${await freshToken()}`;
+      if (auth === 'forged') headers.Authorization = 'Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4In0.c2ln';
+      if (sign) {
+        const at = Date.now();
+        const signedPath = tamper?.path ?? new URL(path, location.origin).pathname;
+        const signedBody = tamper?.body ?? (method === 'GET' || method === 'DELETE' ? '' : (body ?? ''));
+        Object.assign(headers, { 'X-Device-Key': device.publicHeader, 'X-Device-Grant': tamper?.grant ?? device.grant,
+          'X-Device-Time': String(at), 'X-Device-Signature': await signText(['aleph-device-v1', method, signedPath,
+            await sha256hex(signedBody), String(at), device.deviceId].join('\n')) });
+      }
+      const response = await fetch(path, { method, headers, body, cache: 'no-store' });
+      const data = await response.clone().json().catch(() => null);
+      return { requestId, status: response.status, error: data?.error ?? '', data, at: new Date().toISOString() };
+    }
+    let lastLive = null;
+    document.querySelector('#ops-run').addEventListener('click', async () => {
+      if (!deviceApproved()) return;
+      const rows = [];
+      const add = (step, kind, name, expected, ok, r, extra = '') => rows.push({ step, kind, name, expected,
+        actual: `HTTP ${r.status}${r.error ? ` ${r.error}` : ''}${extra}`, match: ok, requestId: r.requestId.slice(0, 8), at: r.at });
+      try {
+        let r = await probe('/api/notes'); add('3단계', '금지', '로그인 없이 메모 목록', '401', r.status === 401, r);
+        r = await probe('/api/notes', { auth: 'forged' }); add('3단계', '금지', '위조 토큰으로 메모 목록', '401', r.status === 401, r);
+        r = await probe('/data.json'); add('2단계', '금지', '공개 정적 파일 /data.json', '404', r.status === 404, r);
+        const page = await fetch('/', { cache: 'no-store' }).then(x => x.text());
+        const leak = /sb_publishable_|sb_secret_|\.supabase\.co/.test(page);
+        rows.push({ step: '5단계', kind: '금지', name: '첫 화면 코드의 공개 키·원본 주소', expected: '없음', actual: leak ? '발견' : '없음', match: !leak, requestId: '-', at: new Date().toISOString() });
+        r = await probe('/api/notes', { auth: 'real' }); add('11단계', '금지', '로그인 토큰만, 기기 서명 없음', '401 DEVICE_SIGNATURE_REQUIRED', r.error === 'DEVICE_SIGNATURE_REQUIRED', r);
+        r = await probe('/api/notes', { auth: 'real', sign: true, tamper: { path: '/api/notices' } }); add('11단계', '금지', '서명 뒤 경로 변경', '401 DEVICE_SIGNATURE_INVALID', r.error === 'DEVICE_SIGNATURE_INVALID', r);
+        r = await probe('/api/notes', { auth: 'real', sign: true, tamper: { grant: 'v1.9999999999.AAAA' } }); add('11단계', '금지', '위조 승인증(미등록 기기)', '403 DEVICE_NOT_APPROVED', r.error === 'DEVICE_NOT_APPROVED', r);
+        r = await probe('/api/notes', { auth: 'real', sign: true });
+        const ids = Array.isArray(r.data?.notes) ? r.data.notes.map(n => n.id) : [];
+        add('11단계', '정상', '승인 기기 서명으로 내 메모 목록', '200', r.status === 200, r, ` · ${ids.length}건`);
+        if (ids[0]) {
+          r = await probe(`/api/notes/${ids[0]}`, { auth: 'real', sign: true }); add('4단계', '정상', '내 메모 한 건 읽기', '200', r.status === 200, r);
+          const good = JSON.stringify({ title: '변조 점검' });
+          r = await probe(`/api/notes/${ids[0]}`, { method: 'PUT', body: JSON.stringify({ title: '바뀐 제목' }), auth: 'real', sign: true, tamper: { body: good } });
+          add('11단계', '금지', '서명 뒤 수정 본문 변경', '401 DEVICE_SIGNATURE_INVALID', r.error === 'DEVICE_SIGNATURE_INVALID', r);
+        }
+        r = await probe(`/api/notes/${B_NOTE_ID}`, { auth: 'real', sign: true }); add('4·8단계', '금지', 'A가 B의 메모 id 직접 조회', '404', r.status === 404, r);
+        r = await probe(`/api/notes/${B_NOTE_ID}`, { method: 'PUT', body: JSON.stringify({ title: '침입' }), auth: 'real', sign: true }); add('4·8단계', '금지', 'A가 B의 메모 수정', '404', r.status === 404, r);
+        r = await probe('/api/notices', { auth: 'real', sign: true }); add('8단계', '정상', '반 공지 목록 읽기', '200', r.status === 200, r);
+        r = await probe('/api/notices/notice-1', { method: 'PUT', body: JSON.stringify({ title: '변조' }), auth: 'real', sign: true }); add('8단계', '금지', '반 공지 쓰기', '405', r.status === 405, r);
+        r = await probe('/api/admin/notices/notice-1', { method: 'PUT', body: JSON.stringify({ title: '변조', role: 'instructor' }), auth: 'real', sign: true }); add('8단계', '금지', '학생 계정으로 강사 공지 수정(본문 role 포함)', '403', r.status === 403, r);
+        r = await probe(`/api/restore/notes/${B_NOTE_ID}`, { method: 'POST', body: '{}', auth: 'real', sign: true }); add('10단계', '금지', 'A가 B 메모 사본 복원', '404', r.status === 404, r);
+        r = await probe('/api/notes', { method: 'POST', body: JSON.stringify({ title: '작전실 점검', body: '실측용 가상 메모' }), auth: 'real', sign: true });
+        add('3단계', '정상', '가상 메모 추가', '201', r.status === 201, r);
+        if (r.data?.id) {
+          r = await probe(`/api/notes/${r.data.id}`, { method: 'DELETE', auth: 'real', sign: true }); add('3단계', '정상', '방금 만든 가상 메모 삭제', '200', r.status === 200, r);
+        }
+      } catch (error) {
+        rows.push({ step: '-', kind: '-', name: '실측 중단', expected: '-', actual: '요청 실패', match: false, requestId: '-', at: new Date().toISOString() });
+      }
+      lastLive = { status: '실행함', ranAt: new Date().toISOString(), origin: location.origin, rows };
+      const table = document.querySelector('#ops-live');
+      table.tBodies[0].innerHTML = rows.map(r => `<tr><td>${esc(r.step)}</td><td>${esc(r.kind)} · ${esc(r.name)}</td><td>${esc(r.expected)}</td><td>${esc(r.actual)}</td><td>${mark(r.match)}</td><td><code>${esc(r.requestId)}</code></td><td>${esc(r.at.slice(11, 19))}</td></tr>`).join('');
+      table.hidden = false;
+      document.querySelector('#ops-copy').hidden = false;
+      say(`실측 ${rows.length}건 중 기대와 일치 ${rows.filter(r => r.match).length}건`);
+    });
+    document.querySelector('#ops-copy').addEventListener('click', async () => {
+      if (lastLive) await navigator.clipboard.writeText(JSON.stringify(lastLive, null, 2)).catch(() => {});
+      say('실측 결과 JSON을 복사했습니다. ops/live-results.json에 넣고 npm run ops:report를 실행하세요.');
+    });
+    loadOpsReport();
 
     storeSession(null);
     loadNotes();

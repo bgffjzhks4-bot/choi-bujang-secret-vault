@@ -1,0 +1,142 @@
+{
+  "schema": "aleph.ops-report.v1",
+  "inspectedCommit": "9c0f77d0bd7732b5af62d355995b4fe8a3c7a0c9",
+  "generatedAt": "2026-12-14T17:03:58.361Z",
+  "step": 12,
+  "source": "판정기·탐지기·접속 앱·자료실 API는 학생 작업, 신원·기기·경로 확인 릴레이와 판정 요청은 제공 ALEPH SDP 엔진",
+  "decider": {
+    "ruleIds": [
+      "device_registered",
+      "resource_zone",
+      "step_up_required"
+    ],
+    "localChecks": [
+      {
+        "step": "6단계",
+        "name": "등록 기기 내 메모 한 건 읽기",
+        "expected": "allow",
+        "actual": "allow (approved)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "6단계",
+        "name": "미등록 기기 요청",
+        "expected": "deny",
+        "actual": "deny (device_not_registered)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "7단계",
+        "name": "새벽·처음 네트워크·대량 요청 복합 사건",
+        "expected": "step_up",
+        "actual": "step_up (step_up_required)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "7단계",
+        "name": "같은 사건, 5분 안 재로그인",
+        "expected": "allow",
+        "actual": "allow (approved)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "8단계",
+        "name": "메모 전체 목록(GET /notes)",
+        "expected": "deny",
+        "actual": "deny (route_not_allowed)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "8단계",
+        "name": "반 공지 쓰기",
+        "expected": "deny",
+        "actual": "deny (route_not_allowed)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "8단계",
+        "name": "강사 자료",
+        "expected": "deny",
+        "actual": "deny (route_not_allowed)",
+        "match": true,
+        "ruleIdsKnown": true
+      },
+      {
+        "step": "10단계",
+        "name": "메모 한 건 복원 경로",
+        "expected": "allow",
+        "actual": "allow (approved)",
+        "match": true,
+        "ruleIdsKnown": true
+      }
+    ],
+    "kind": "로컬 시험(실 API 아님)"
+  },
+  "detection": {
+    "rule": "burst_read: 같은 가명 사용자 GET이 10분 안 120건 초과",
+    "localChecks": [
+      {
+        "name": "정상 조회 30건",
+        "expected": "observe",
+        "actual": "observe",
+        "match": true
+      },
+      {
+        "name": "10분 안 120건",
+        "expected": "observe",
+        "actual": "observe",
+        "match": true
+      },
+      {
+        "name": "10분 안 121건",
+        "expected": "propose_revocation",
+        "actual": "propose_revocation (burst_read)",
+        "match": true
+      },
+      {
+        "name": "두 사용자 각 100건",
+        "expected": "observe",
+        "actual": "observe",
+        "match": true
+      },
+      {
+        "name": "10분 밖으로 흩어진 200건",
+        "expected": "observe",
+        "actual": "observe",
+        "match": true
+      }
+    ],
+    "kind": "로컬 시험(실 API 아님)"
+  },
+  "revocation": {
+    "status": "미실행",
+    "detail": "탐지기는 회수 제안(propose_revocation)만 돌려줍니다. 실제 회수 집행은 제공 엔진 몫이며 이 저장소에서 실행·확인하지 않았습니다."
+  },
+  "recovery": {
+    "policyVersion": "policy-2026-12-14-fb448988",
+    "policyManifestSha256": "aa3338e2866cb063",
+    "policyFiles": [
+      "decider.mjs",
+      "allowedRoutes.json",
+      "db/step4-rls.sql",
+      "db/step5-revoke.sql",
+      "db/step10-backup.sql"
+    ],
+    "noteBackup": {
+      "noteId": "c2ccd93a-4033-4521-a06b-1416091d22a4",
+      "contentSha256": "373cb314…c3edcb",
+      "verified": "2026-12-15 SQL [D] 사본 다시 읽기 same = true",
+      "liveRestoreByB": "미실행"
+    }
+  },
+  "live": {
+    "status": "미실행",
+    "rows": []
+  }
+}

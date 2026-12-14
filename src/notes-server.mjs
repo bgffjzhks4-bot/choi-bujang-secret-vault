@@ -48,6 +48,7 @@ export async function requireLogin(request, response) {
     login = null;
   }
   if (!login?.userId) {
+    denyLog('unauthenticated', requestTag(request));
     response.setHeader('WWW-Authenticate', 'Bearer');
     sendJson(response, 401, { error: 'UNAUTHORIZED', message: '로그인이 필요합니다.' });
     return null;
@@ -65,7 +66,7 @@ export async function requireDeviceLogin(request, response) {
     return null;
   }
   if (!result.ok) {
-    denyLog(result.reason);
+    denyLog(result.reason, requestTag(request));
     sendJson(response, result.status, { error: result.error, message: '승인된 기기의 서명이 필요합니다.' });
     return null;
   }
@@ -109,6 +110,12 @@ export const toNotice = notice => ({ id: notice.id, resourceId: noticeResourceId
   title: notice.title, body: notice.body });
 
 // 8단계 제작 3: 거부 사유를 짧게 남깁니다. 토큰·메모 본문·사용자 번호 원문은 남기지 않습니다.
+// 12단계: 화면의 실측 표와 서버 기록을 맞춰 보기 위한 요청 ID 앞 8자리(가린 값). UUID 모양이 아니면 남기지 않습니다.
+export function requestTag(request) {
+  const id = String(request?.headers?.['x-request-id'] ?? '');
+  return UUID.test(id) ? `요청 ${id.slice(0, 8)}` : '';
+}
+
 export function denyLog(reason, detail = '') {
   console.warn(`거부: ${reason}${detail ? ` (${detail})` : ''}`);
 }
