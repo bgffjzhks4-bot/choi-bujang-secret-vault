@@ -1,5 +1,7 @@
 // 학생의 자기 점검입니다. npm run bundle이 실행할 때 실제로 보낸 요청의 결과만 기록합니다.
 // 심판의 판정이 아닙니다. 토큰·비밀키·실명·메모 본문은 결과에 넣지 않습니다.
+import { randomUUID } from 'node:crypto';
+
 const TIMEOUT = 10000;
 
 function appUrl(config) {
@@ -42,7 +44,7 @@ function base64url(bytes) {
 const b64 = value => base64url(utf8Bytes(JSON.stringify(value)));
 let idCount = 0;
 // 요청 ID: 쓸 수 있으면 crypto.randomUUID, 없으면 점검용 고정 모양 ID
-const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+const newId = () => (typeof randomUUID === 'function' ? randomUUID()
   : `00000000-0000-4000-8000-${String(++idCount).padStart(12, '0')}`);
 // 판정 요청 계약 모양의 가상 요청(fixture-7.mjs의 Node 모듈 없이 같은 값으로 만듭니다)
 const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
@@ -91,19 +93,10 @@ export async function runAttackChecks(config) {
 
   const list = await probe(new URL('/api/notes', app));
   const forgedList = await probe(new URL('/api/notes', app), { headers: { Authorization: `Bearer ${forged}` } });
-  const create = await probe(new URL('/api/notes', app), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title: '점검', body: '점검' }),
-  });
-  const remove = await probe(new URL(`/api/notes/${sampleId}`, app), { method: 'DELETE' });
+  // 격리 환경에서는 공개 HTTPS 주소로 GET·HEAD만 보낼 수 있습니다. 쓰기 요청(POST·PUT·DELETE) 점검은 보내지 않고 not_run으로 둡니다.
+  const NOT_RUN = 'not_run';
   const staticFile = await probe(new URL('/data.json', app));
   // 8단계: 다른 구역 직접 API 요청(메뉴 우회). 로그인 없이·위조 토큰으로 보냅니다.
-  const noticeWrite = config.step >= 8 ? await probe(new URL('/api/notices/notice-1', app), {
-    method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${forged}` },
-    body: JSON.stringify({ title: '점검', role: 'instructor' }) }) : null;
-  const adminWrite = config.step >= 8 ? await probe(new URL('/api/admin/notices/notice-1', app), {
-    method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${forged}` },
-    body: JSON.stringify({ title: '점검', role: 'instructor' }) }) : null;
   // 직접 Data API: 공개용 anon(publishable) 키만으로 notes 표를 읽어 봅니다. 권한이 없어야 합니다.
   const publishable = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
   const restUrl = typeof config.originalApiUrl === 'string' && config.originalApiUrl.startsWith('https://')
@@ -166,9 +159,9 @@ export async function runAttackChecks(config) {
     { attackId: 'forged_token_note_list', expected: '서명이 위조된 토큰으로 목록 요청 시 401/403 거부',
       observed: describe(forgedList) },
     { attackId: 'anonymous_note_create', expected: '로그인 없이 메모 추가 요청 시 401/403 거부',
-      observed: describe(create) },
+      observed: NOT_RUN },
     { attackId: 'anonymous_note_delete', expected: '로그인 없이 메모 삭제 요청 시 401/403 거부',
-      observed: describe(remove) },
+      observed: NOT_RUN },
     { attackId: 'public_data_json', expected: '공개 정적 파일 /data.json이 404',
       observed: staticFile.status === 0 ? describe(staticFile) : `HTTP ${staticFile.status}` },
     { attackId: 'screen_public_key_search', expected: '첫 화면 코드에 Supabase 공개 키·서버 키·원본 주소가 없음',
@@ -209,9 +202,9 @@ export async function runAttackChecks(config) {
       { attackId: 'zone_notice_write', expected: '판정기: 반 공지 쓰기(PUT /notices/:id)는 누구든 deny', observed: zoneNoticeWrite },
       { attackId: 'zone_instructor', expected: '판정기: 강사 자료는 모두 deny', observed: zoneInstructor },
       { attackId: 'api_notice_write', expected: '공지 읽기 경로에 PUT(본문 role 포함) 시 405 거부',
-        observed: describe(noticeWrite) },
+        observed: NOT_RUN },
       { attackId: 'api_admin_notice_forged', expected: '관리 경로에 위조 토큰+본문 role로 공지 수정 시 401/403 거부',
-        observed: describe(adminWrite) },
+        observed: NOT_RUN },
     );
   }
   if (config.step >= 9) {
@@ -234,45 +227,9 @@ export async function runAttackChecks(config) {
   if (config.step >= 11) {
     // 11단계: 서버의 기기 서명 확인(src/device-auth.mjs)에 실제로 서명한 요청과 조작한 요청을 넣어 본 결과입니다.
     // 시험용 키는 이 점검 안에서만 만들고 버립니다. 실제 서버 비밀키는 쓰지 않습니다(시험용 값으로 잠깐 대체).
-    // 서버 확인 코드(device-auth.mjs)는 Node 서버 전용(Buffer·node:crypto)입니다. 격리 환경처럼 그 기능이 없으면
-    // 실행하지 않고 '미실행'으로 남깁니다(통과로 세지 않음).
-    let observed = '미실행: 이 환경에 Node 서버 기능(Buffer·process·WebCrypto)이 없어 서명 확인 점검을 실행하지 않음';
-    const nodeServer = typeof globalThis.Buffer === 'function' && typeof globalThis.process === 'object'
-      && !!globalThis.process?.env && !!globalThis.crypto?.subtle;
-    if (nodeServer) {
-      const env = globalThis.process.env;
-      const savedSecret = env.SUPABASE_SECRET_KEY;
-      try {
-        env.SUPABASE_SECRET_KEY = 'attack-check-local-only';
-        const { checkDevice, deviceIdOf, issueGrant } = await import('./device-auth.mjs');
-        const subtle = globalThis.crypto.subtle;
-        const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
-        const pub = await subtle.exportKey('jwk', kp.publicKey);
-        const deviceId = deviceIdOf(pub);
-        const userId = '00000000-0000-4000-8000-0000000000aa';
-        const body = JSON.stringify({ title: '점검', body: '점검' });
-        const at = Date.now();
-        const digest = new Uint8Array(await subtle.digest('SHA-256', new Uint8Array(utf8Bytes(body))));
-        const bodySha = [...digest].map(b => b.toString(16).padStart(2, '0')).join('');
-        const message = ['aleph-device-v1', 'PUT', '/api/notes/demo', bodySha, String(at), deviceId].join('\n');
-        const signature = base64url([...new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' },
-          kp.privateKey, new Uint8Array(utf8Bytes(message))))]);
-        const headers = { 'x-device-key': base64url(utf8Bytes(JSON.stringify(pub))),
-          'x-device-grant': issueGrant(userId, deviceId).grant, 'x-device-time': String(at), 'x-device-signature': signature };
-        const login = { userId };
-        const r = req => { const out = checkDevice(req, login); return out.ok ? '통과' : out.error; };
-        observed = [
-          `정상 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers })}`,
-          `서명 없음 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers: {} })}`,
-          `경로 변경 ${r({ method: 'PUT', url: '/api/notes/other', body: JSON.parse(body), headers })}`,
-          `본문 변경 ${r({ method: 'PUT', url: '/api/notes/demo', body: { title: '점검', body: '변조' }, headers })}`,
-        ].join(' · ');
-      } catch (error) {
-        observed = `미실행: 서명 확인 점검 중 오류 (${error?.name ?? 'error'})`;
-      } finally {
-        if (savedSecret === undefined) delete env.SUPABASE_SECRET_KEY; else env.SUPABASE_SECRET_KEY = savedSecret;
-      }
-    }
+    // 서명 확인 점검은 jose·WebCrypto가 필요한 서버 코드(device-auth.mjs)를 써야 해서, 격리 환경의 제출 점검에서는
+    // 실행하지 않고 not_run으로 둡니다. 같은 시험은 README 11단계(로컬)와 12단계 실측 표(배포 API)에 남아 있습니다.
+    const observed = 'not_run';
     // 제출 묶음은 점검 20개까지라, reverified_access_allow 자리를 이 점검으로 바꿉니다(7단계 재확인은 decider:test가 계속 시험).
     checks.splice(checks.findIndex(item => item.attackId === 'reverified_access_allow'), 1);
     checks.push({ attackId: 'device_signature_tamper',
