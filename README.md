@@ -154,6 +154,12 @@
 2. `npm run decider:test` 를 실행하면 「통과 · 등록 기기의 정상 요청」, 「통과 · 미등록 기기의 가상 요청」 두 줄이 나와야 합니다.
 3. GitHub에 푸시하면 Vercel이 다시 배포합니다. 기존 화면·로그인·내 메모 보기는 그대로여야 합니다.
 
+### 6단계 저장점
+
+- `npm install`(새로 받은 저장소) 오류 없음, `npm run decider:test` 두 줄 모두 통과를 확인했습니다.
+- `src/attack-check.mjs`에 6단계 자기 점검 두 줄(`registered_device_request`, `unregistered_device_request`)을 더했습니다. 로컬 판정기에 가상 요청을 넣은 결과이며 심판 판정이 아닙니다.
+- `aleph.config.json`의 단계(6)·배포 주소·로그인 발급자·허용 경로·원본 API 주소를 구현과 대조했고 바꿀 것이 없었습니다.
+
 ### 제출 전 직접 확인할 것
 
 - 등록 기기에서 기존 화면이 열리는가? (열려야 함)

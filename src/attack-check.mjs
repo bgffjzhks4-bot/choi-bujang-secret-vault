@@ -74,6 +74,22 @@ export async function runAttackChecks(config) {
     screenKey = `요청 실패 (${error?.name ?? 'fetch_failed'})`;
   }
 
+  // 6단계: 로컬 판정기(src/decider.mjs)에 가상 요청을 실제로 넣어 본 결과입니다. 반 엔진·심판 판정이 아닙니다.
+  let registered = '미실행';
+  let unregistered = '미실행';
+  if (config.step >= 6) {
+    try {
+      const { decide } = await import('./decider.mjs');
+      const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
+      const { normal } = fixtureRequests();
+      const showDecision = r => `로컬 판정기 ${r?.decision ?? '응답 없음'} (${r?.reasonCode ?? '-'})`;
+      registered = showDecision(await decide(normal));
+      unregistered = showDecision(await decide({ ...normal, requestId: crypto.randomUUID(), deviceRegistered: false }));
+    } catch (error) {
+      registered = unregistered = `실행 실패 (${error?.name ?? 'error'})`;
+    }
+  }
+
   return [
     { attackId: 'anonymous_note_list', expected: '로그인 없이 메모 목록 요청 시 401/403 JSON 오류',
       observed: describe(list) },
@@ -93,5 +109,9 @@ export async function runAttackChecks(config) {
       observed: '미실행: 비밀번호를 코드에 넣지 않으므로 학생이 배포 화면에서 직접 확인' },
     { attackId: 'login_a_note_crud', expected: '정상 A 로그인 뒤 가상 메모 추가·수정·삭제 성공',
       observed: '미실행: 비밀번호를 코드에 넣지 않으므로 학생이 배포 화면에서 직접 확인' },
+    { attackId: 'registered_device_request', expected: '등록 기기의 정상 판정 요청은 allow',
+      observed: registered },
+    { attackId: 'unregistered_device_request', expected: '미등록 기기의 가상 판정 요청은 deny (device_not_registered)',
+      observed: unregistered },
   ];
 }
