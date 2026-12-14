@@ -174,5 +174,22 @@ export async function runAttackChecks(config) {
         observed: describe(adminWrite) },
     );
   }
+  if (config.step >= 9) {
+    // 9단계: 로컬 탐지기(src/detect.mjs)에 가상 조회 사건을 실제로 넣어 본 결과입니다. 심판 판정이 아닙니다.
+    let observed = '미실행';
+    try {
+      const { detect } = await import('./detect.mjs');
+      const start = Date.UTC(2026, 9, 1);
+      const reads = n => Array.from({ length: n }, (_, i) => ({
+        at: new Date(start + i * 2000).toISOString(), method: 'GET', identity: { sub: 'learner_fixture' } }));
+      const burst = detect(reads(121));
+      const normal = detect(reads(120));
+      observed = `121건 ${burst.action}${burst.reasonCode ? ` (${burst.reasonCode})` : ''} · 120건 ${normal.action}`;
+    } catch (error) {
+      observed = `실행 실패 (${error?.name ?? 'error'})`;
+    }
+    checks.push({ attackId: 'detect_burst_read',
+      expected: '같은 가명 사용자의 10분 안 GET 121건은 propose_revocation(burst_read), 120건은 observe', observed });
+  }
   return checks;
 }
