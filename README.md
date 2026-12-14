@@ -428,3 +428,17 @@ MGM 리조트가 헬프데스크 전화 사칭에 뚫린 사고. 로그인 자�
 - 41종 시험의 실행·미실행을 구별했는가? (실측 19줄만 실행함, 나머지 미실행)
 - 제공 엔진과 학생 작업의 출처를 밝혔는가? (위 표의 출처 칸)
 
+## 보너스 xdr-03: 알려진 취약점 악용을 잡아 냅니다
+
+`xdr/known-cve/`에 CVE-2021-44228(Log4Shell) 형태 요청을 MITRE ATT&CK T1190 근거로 판단하는 부품을 만들었습니다. 판정기(`src/decider.mjs`)의 기존 규칙은 고치지 않았고, 판정기 앞에 끼우는 확인 단계(`xdrPrecheck`)로만 연결합니다.
+
+| 파일 | 하는 일 |
+|---|---|
+| `read-alerts.mjs` | 확인용. 경보에서 시각·출발 주소·계정·규칙 수준·설명만 뽑고 비밀값처럼 보이는 값은 가립니다. 경보 24건 = 뽑은 줄 24줄. `node xdr/known-cve/read-alerts.mjs` |
+| `patterns.json` | 패턴 4개와 근거 한 줄씩: 머리글 속 원격 조회 구문(block), 인자 속 원격 조회 구문(block), 알려진 취약점 점검 도구 흔적(alert), 조회 구문 없는 CVE 언급(alert) |
+| `decide.mjs` | import·파일 접근·네트워크 없이 `decide(alert)` → `{action, confidence, reason}`. 완전한 `${jndi:<ldap·rmi·dns 등>://` 구문만 block(확신도 0.85 이상)이고, `${lower:j}`·`${::-n}` 같은 쪼갠 표기와 URL 인코딩도 풀어서 봅니다. CVE 이름·jndi 단어·잘린 글자뿐이면 alert, T1190 표시가 없으면 record |
+| `respond.mjs` | block 후보만 출발 주소별 임시 거부 규칙(`deny-rules.json`, 만료 1시간·근거 경보 번호)으로 만들고 block·alert를 `xdr/alerts.log`에 쌓습니다. 정상 이벤트가 나온 주소는 막지 않습니다. `node xdr/known-cve/respond.mjs` |
+| `result.json` | `npm run xdr:run -- known-cve` 결과 |
+
+시험 경보 결과: **block 8 · alert 8 · record 8**. 정상 이벤트를 block 한 경우는 없습니다. 다시 흘려 보면 막힌 것은 kc-01~08(원격 조회 구문)뿐이고 나머지 16건은 통과합니다.
+

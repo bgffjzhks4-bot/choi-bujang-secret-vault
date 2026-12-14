@@ -1,0 +1,99 @@
+{
+  "schema": "aleph.xdr.deny-rules.v1",
+  "moduleKey": "known-cve",
+  "rules": [
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "203.0.113.10",
+      "expiresAt": "2026-09-27T01:14:18.000Z",
+      "evidenceAlertIds": [
+        "kc-01",
+        "kc-02"
+      ],
+      "reasons": [
+        "jndi_lookup_in_header: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)",
+        "jndi_lookup_in_args: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    },
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "198.51.100.16",
+      "expiresAt": "2026-09-27T01:17:06.000Z",
+      "evidenceAlertIds": [
+        "kc-03"
+      ],
+      "reasons": [
+        "jndi_lookup_in_args: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    },
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "192.0.2.16",
+      "expiresAt": "2026-09-27T02:04:22.000Z",
+      "evidenceAlertIds": [
+        "kc-04"
+      ],
+      "reasons": [
+        "jndi_lookup_in_header: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    },
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "203.0.113.24",
+      "expiresAt": "2026-09-27T02:21:09.000Z",
+      "evidenceAlertIds": [
+        "kc-05"
+      ],
+      "reasons": [
+        "jndi_lookup_in_args+known_scanner_trace: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    },
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "198.51.100.24",
+      "expiresAt": "2026-09-27T03:08:41.000Z",
+      "evidenceAlertIds": [
+        "kc-06"
+      ],
+      "reasons": [
+        "jndi_lookup_in_args: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    },
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "192.0.2.24",
+      "expiresAt": "2026-09-27T05:06:15.000Z",
+      "evidenceAlertIds": [
+        "kc-07"
+      ],
+      "reasons": [
+        "jndi_lookup_in_header: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    },
+    {
+      "ruleId": "xdr.known_cve.deny_source",
+      "action": "deny",
+      "reasonCode": "xdr_known_cve_source",
+      "srcip": "203.0.113.31",
+      "expiresAt": "2026-09-27T06:19:03.000Z",
+      "evidenceAlertIds": [
+        "kc-08"
+      ],
+      "reasons": [
+        "jndi_lookup_in_header+jndi_lookup_in_args: 원격 조회 구문 ${jndi:…://} (CVE-2021-44228, T1190)"
+      ]
+    }
+  ]
+}

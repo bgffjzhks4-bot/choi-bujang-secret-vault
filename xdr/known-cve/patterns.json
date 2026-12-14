@@ -1,0 +1,35 @@
+{
+  "schema": "aleph.xdr.patterns.v1",
+  "moduleKey": "known-cve",
+  "attack": "CVE-2021-44228(Log4Shell) 형태 요청 · MITRE ATT&CK T1190 Exploit Public-Facing Application",
+  "patterns": [
+    {
+      "name": "jndi_lookup_in_header",
+      "technique": "T1190",
+      "match": "요청 머리글(User-Agent 등)에 완전한 원격 조회 구문 ${jndi:<ldap|ldaps|rmi|dns|iiop|corba|nds|http>://…} 이 있음(${lower:j} 같은 쪼갠 표기도 풀어서 봄)",
+      "action": "block",
+      "evidence": "CVE-2021-44228: 취약한 Log4j가 로그에 남긴 머리글 속 ${jndi:ldap://…} 조회를 실행해 원격 코드를 불러옵니다(T1190 공개 앱 악용)."
+    },
+    {
+      "name": "jndi_lookup_in_args",
+      "technique": "T1190",
+      "match": "요청 주소의 인자(검색어·next 등)에 같은 완전한 원격 조회 구문이 있음(%24%7Bjndi 같은 URL 인코딩 포함)",
+      "action": "block",
+      "evidence": "CVE-2021-44228: 로그에 기록되는 사용자 입력이라면 머리글이 아니어도 같은 조회가 실행되어, 주소 인자에 넣는 것도 같은 악용입니다(T1190)."
+    },
+    {
+      "name": "known_scanner_trace",
+      "technique": "T1190",
+      "match": "알려진 취약점 점검 도구의 흔적(경보 설명의 '취약점 점검 흔적', 점검 도구 이름 머리글)이 있음. 완전한 조회 구문과 함께면 확신도를 높이고, 혼자면 알림",
+      "action": "alert",
+      "evidence": "MITRE ATT&CK T1190: 공격자는 공개 앱을 악용하기 전에 알려진 취약점 점검 도구로 CVE-2021-44228 대상 여부를 훑습니다."
+    },
+    {
+      "name": "cve_mention_without_lookup",
+      "technique": "T1190",
+      "match": "규칙에 T1190 표시가 있지만 CVE 이름·jndi 단어·잘린 조회 글자처럼 완전한 원격 조회 구문은 없음(수업 노트·취약점 문서 검색일 수 있음)",
+      "action": "alert",
+      "evidence": "CVE-2021-44228 악용에는 완전한 ${jndi:…://} 조회 구문이 필요해, 이름만 있는 요청은 정상 검색과 구별되도록 사람 확인으로 남깁니다(T1190)."
+    }
+  ]
+}
