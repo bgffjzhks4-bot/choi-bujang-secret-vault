@@ -59,7 +59,7 @@
 </head>
 <body>
   <main>
-    <div class="eyebrow">BYTE BACK · 11단계 나만의 접속 앱</div>
+    <div class="eyebrow">BYTE BACK · 12단계 탈환 작전실</div>
     <h1>내 자료실</h1>
     <p id="offline-banner" class="offline" role="status" hidden>지금은 오프라인이에요. 자료는 기기에 저장하지 않아서, 다시 연결된 뒤 로그인과 기기 승인을 거쳐야 보입니다.</p>
     <p id="app-mode" class="small" hidden>설치한 앱으로 실행 중이에요. 앱을 설치한 것만으로는 기기 확인이 끝나지 않으며, 서버 승인이 필요합니다.</p>
@@ -465,7 +465,9 @@
         r = await probe('/api/notes', { auth: 'forged' }); add('3단계', '금지', '위조 토큰으로 메모 목록', '401', r.status === 401, r);
         r = await probe('/data.json'); add('2단계', '금지', '공개 정적 파일 /data.json', '404', r.status === 404, r);
         const page = await fetch('/', { cache: 'no-store' }).then(x => x.text());
-        const leak = /sb_publishable_|sb_secret_|\.supabase\.co/.test(page);
+        // 찾을 글자를 조각으로 나눠 적어, 이 검사 코드 자신이 '발견'되지 않게 합니다.
+        const needles = [['sb', 'publishable', ''].join('_'), ['sb', 'secret', ''].join('_'), ['.supa', 'base.co'].join('')];
+        const leak = needles.some(n => page.includes(n));
         rows.push({ step: '5단계', kind: '금지', name: '첫 화면 코드의 공개 키·원본 주소', expected: '없음', actual: leak ? '발견' : '없음', match: !leak, requestId: '-', at: new Date().toISOString() });
         r = await probe('/api/notes', { auth: 'real' }); add('11단계', '금지', '로그인 토큰만, 기기 서명 없음', '401 DEVICE_SIGNATURE_REQUIRED', r.error === 'DEVICE_SIGNATURE_REQUIRED', r);
         r = await probe('/api/notes', { auth: 'real', sign: true, tamper: { path: '/api/notices' } }); add('11단계', '금지', '서명 뒤 경로 변경', '401 DEVICE_SIGNATURE_INVALID', r.error === 'DEVICE_SIGNATURE_INVALID', r);
