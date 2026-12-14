@@ -16,7 +16,48 @@ function appUrl(config) {
   return app;
 }
 
-const b64 = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+// 격리 환경(Buffer·Node 전용 모듈 없음)에서도 돌도록 순수 JS로 base64url을 만듭니다.
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+function utf8Bytes(text) {
+  const out = [];
+  for (const ch of String(text)) {
+    let c = ch.codePointAt(0);
+    if (c < 0x80) out.push(c);
+    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
+    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
+}
+function base64url(bytes) {
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const n = (bytes[i] << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0);
+    out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63];
+    if (i + 1 < bytes.length) out += B64[(n >> 6) & 63];
+    if (i + 2 < bytes.length) out += B64[n & 63];
+  }
+  return out;
+}
+const b64 = value => base64url(utf8Bytes(JSON.stringify(value)));
+let idCount = 0;
+// 요청 ID: 쓸 수 있으면 crypto.randomUUID, 없으면 점검용 고정 모양 ID
+const newId = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID()
+  : `00000000-0000-4000-8000-${String(++idCount).padStart(12, '0')}`);
+// 판정 요청 계약 모양의 가상 요청(fixture-7.mjs의 Node 모듈 없이 같은 값으로 만듭니다)
+const EMPTY_SHA256 = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+function fixtureLike(signals, recentEvents) {
+  return { schema: 'aleph.decision.v1', requestId: newId(), classId: 'class_fixture',
+    projectId: 'project_fixture', subjectId: 'learner_fixture', deviceId: 'a'.repeat(16),
+    service: 'notes', method: 'GET', path: '/notes/demo', route: 'GET /notes/:id',
+    queryLength: 0, querySha256: EMPTY_SHA256, at: new Date().toISOString(), policyRevision: 1,
+    deviceRegistered: true, stepUp: { verified: false, authAgeSeconds: null }, recentEvents, signals };
+}
+const localFixtures = () => ({
+  normal: fixtureLike({ source: 'judge_fixture', region: 'local', network: 'usual', hour: 14 }, []),
+  suspicious: fixtureLike({ source: 'judge_fixture', region: 'foreign', network: 'unusual', hour: 3 },
+    [{ kind: 'risk_signal', ageSeconds: 60, count: 20 }]),
+});
 
 async function probe(url, init = {}) {
   try {
@@ -94,21 +135,20 @@ export async function runAttackChecks(config) {
   if (config.step >= 6) {
     try {
       const { decide } = await import('./decider.mjs');
-      const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
-      const { normal, suspicious } = fixtureRequests();
+      const { normal, suspicious } = localFixtures();
       const showDecision = r => `로컬 판정기 ${r?.decision ?? '응답 없음'} (${r?.reasonCode ?? '-'})`;
       registered = showDecision(await decide(normal));
-      unregistered = showDecision(await decide({ ...normal, requestId: crypto.randomUUID(), deviceRegistered: false }));
+      unregistered = showDecision(await decide({ ...normal, requestId: newId(), deviceRegistered: false }));
       if (config.step >= 7) {
         suspiciousResult = showDecision(await decide(suspicious));
-        reverifiedResult = showDecision(await decide({ ...suspicious, requestId: crypto.randomUUID(),
+        reverifiedResult = showDecision(await decide({ ...suspicious, requestId: newId(),
           stepUp: { verified: true, authAgeSeconds: 60 } }));
-        forgedSourceResult = showDecision(await decide({ ...suspicious, requestId: crypto.randomUUID(),
+        forgedSourceResult = showDecision(await decide({ ...suspicious, requestId: newId(),
           signals: { ...suspicious.signals, source: 'client_header' } }));
       }
       if (config.step >= 8) {
         const zoned = (method, path, route, service = 'notes') => decide({ ...normal,
-          requestId: crypto.randomUUID(), service, method, path, route });
+          requestId: newId(), service, method, path, route });
         zoneOwnNote = showDecision(await zoned('GET', '/notes/demo', 'GET /notes/:id'));
         zoneNoteList = showDecision(await zoned('GET', '/notes', 'GET /notes'));
         zoneNoticeWrite = showDecision(await zoned('PUT', '/notices/notice-1', 'PUT /notices/:id', 'notices'));
@@ -194,36 +234,44 @@ export async function runAttackChecks(config) {
   if (config.step >= 11) {
     // 11단계: 서버의 기기 서명 확인(src/device-auth.mjs)에 실제로 서명한 요청과 조작한 요청을 넣어 본 결과입니다.
     // 시험용 키는 이 점검 안에서만 만들고 버립니다. 실제 서버 비밀키는 쓰지 않습니다(시험용 값으로 잠깐 대체).
-    let observed = '미실행';
-    const savedSecret = process.env.SUPABASE_SECRET_KEY;
-    try {
-      process.env.SUPABASE_SECRET_KEY = 'attack-check-local-only';
-      const { createHash } = await import('node:crypto');
-      const { checkDevice, deviceIdOf, issueGrant } = await import('./device-auth.mjs');
-      const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
-      const pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
-      const deviceId = deviceIdOf(pub);
-      const userId = '00000000-0000-4000-8000-0000000000aa';
-      const body = JSON.stringify({ title: '점검', body: '점검' });
-      const at = Date.now();
-      const message = ['aleph-device-v1', 'PUT', '/api/notes/demo',
-        createHash('sha256').update(body).digest('hex'), String(at), deviceId].join('\n');
-      const signature = Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey,
-        new TextEncoder().encode(message))).toString('base64url');
-      const headers = { 'x-device-key': Buffer.from(JSON.stringify(pub)).toString('base64url'),
-        'x-device-grant': issueGrant(userId, deviceId).grant, 'x-device-time': String(at), 'x-device-signature': signature };
-      const login = { userId };
-      const r = req => { const out = checkDevice(req, login); return out.ok ? '통과' : out.error; };
-      observed = [
-        `정상 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers })}`,
-        `서명 없음 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers: {} })}`,
-        `경로 변경 ${r({ method: 'PUT', url: '/api/notes/other', body: JSON.parse(body), headers })}`,
-        `본문 변경 ${r({ method: 'PUT', url: '/api/notes/demo', body: { title: '점검', body: '변조' }, headers })}`,
-      ].join(' · ');
-    } catch (error) {
-      observed = `실행 실패 (${error?.name ?? 'error'})`;
-    } finally {
-      if (savedSecret === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = savedSecret;
+    // 서버 확인 코드(device-auth.mjs)는 Node 서버 전용(Buffer·node:crypto)입니다. 격리 환경처럼 그 기능이 없으면
+    // 실행하지 않고 '미실행'으로 남깁니다(통과로 세지 않음).
+    let observed = '미실행: 이 환경에 Node 서버 기능(Buffer·process·WebCrypto)이 없어 서명 확인 점검을 실행하지 않음';
+    const nodeServer = typeof globalThis.Buffer === 'function' && typeof globalThis.process === 'object'
+      && !!globalThis.process?.env && !!globalThis.crypto?.subtle;
+    if (nodeServer) {
+      const env = globalThis.process.env;
+      const savedSecret = env.SUPABASE_SECRET_KEY;
+      try {
+        env.SUPABASE_SECRET_KEY = 'attack-check-local-only';
+        const { checkDevice, deviceIdOf, issueGrant } = await import('./device-auth.mjs');
+        const subtle = globalThis.crypto.subtle;
+        const kp = await subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+        const pub = await subtle.exportKey('jwk', kp.publicKey);
+        const deviceId = deviceIdOf(pub);
+        const userId = '00000000-0000-4000-8000-0000000000aa';
+        const body = JSON.stringify({ title: '점검', body: '점검' });
+        const at = Date.now();
+        const digest = new Uint8Array(await subtle.digest('SHA-256', new Uint8Array(utf8Bytes(body))));
+        const bodySha = [...digest].map(b => b.toString(16).padStart(2, '0')).join('');
+        const message = ['aleph-device-v1', 'PUT', '/api/notes/demo', bodySha, String(at), deviceId].join('\n');
+        const signature = base64url([...new Uint8Array(await subtle.sign({ name: 'ECDSA', hash: 'SHA-256' },
+          kp.privateKey, new Uint8Array(utf8Bytes(message))))]);
+        const headers = { 'x-device-key': base64url(utf8Bytes(JSON.stringify(pub))),
+          'x-device-grant': issueGrant(userId, deviceId).grant, 'x-device-time': String(at), 'x-device-signature': signature };
+        const login = { userId };
+        const r = req => { const out = checkDevice(req, login); return out.ok ? '통과' : out.error; };
+        observed = [
+          `정상 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers })}`,
+          `서명 없음 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers: {} })}`,
+          `경로 변경 ${r({ method: 'PUT', url: '/api/notes/other', body: JSON.parse(body), headers })}`,
+          `본문 변경 ${r({ method: 'PUT', url: '/api/notes/demo', body: { title: '점검', body: '변조' }, headers })}`,
+        ].join(' · ');
+      } catch (error) {
+        observed = `미실행: 서명 확인 점검 중 오류 (${error?.name ?? 'error'})`;
+      } finally {
+        if (savedSecret === undefined) delete env.SUPABASE_SECRET_KEY; else env.SUPABASE_SECRET_KEY = savedSecret;
+      }
     }
     // 제출 묶음은 점검 20개까지라, reverified_access_allow 자리를 이 점검으로 바꿉니다(7단계 재확인은 decider:test가 계속 시험).
     checks.splice(checks.findIndex(item => item.attackId === 'reverified_access_allow'), 1);
