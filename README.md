@@ -105,7 +105,7 @@
 - **브라우저 직접 자료 호출 점검**: 화면 코드에서 메모 자료를 Supabase에 직접 읽거나 고치는 곳은 없었습니다. 메모 읽기·추가·수정·삭제는 처음부터 `/api/notes` 서버 함수로만 했습니다.
 - **원본 직접 권한 회수** (`supabase/step5-revoke.sql`): `notes`에서 `PUBLIC, anon, authenticated`의 모든 권한을 회수했습니다. 서버 함수용 `service_role` 권한과 RLS는 유지합니다. 적용 후 대조 결과: anon·authenticated는 SELECT·INSERT·UPDATE·DELETE 모두 false, service_role만 true입니다. 공개 키와 시험 계정 토큰으로 원본 주소(`originalApiUrl`)를 직접 불러도 메모를 읽거나 고칠 수 없습니다.
 - **로그인도 서버 함수로**: `POST /api/auth/login`, `/api/auth/refresh`, `/api/auth/logout`이 서버 안에서 Supabase Auth 공식 SDK로 로그인·연장·로그아웃합니다(`src/auth-server.mjs`). 화면 코드에는 Supabase 주소·공개 키·SDK가 없고 브라우저는 이 사이트의 `/api/` 경로만 부릅니다.
-- 메모 API의 로그인 토큰 검사(`src/verify-login.mjs`)와 소유자 검사는 그대로입니다. `aleph.config.json`의 `step`은 5이고, `allowedRoutes`에는 메모 경로 5개와 로그인 경로 3개를 적었습니다.
+- 메모 API의 로그인 토큰 검사(`src/verify-login.mjs`)와 소유자 검사는 그대로입니다. `aleph.config.json`의 `step`은 5이고, `allowedRoutes`에는 메모 경로 5개와 로그인 경로 3개를 적었습니다(8단계부터는 판정기가 허용하는 경로만 적습니다).
 
 ### 다시 실행하는 방법
 
@@ -196,3 +196,36 @@ MGM 리조트가 헬프데스크 전화 사칭에 뚫린 사고. 로그인 자�
 
 - 정상과 복합 이상 사건의 판정이 다른가? (정상 `allow`, 복합 이상 `step_up`)
 - 추가 확인 전 자료가 없는가? (`step_up`이면 엔진이 자료를 주지 않음. 실제 실측은 엔진 환경에서)
+
+## 8단계: 자료마다 갈 수 있는 구역을 나눕니다
+
+- **자원 ID** (`src/resources.mjs`): 메모는 `notes:<메모 id>`, 반 공지는 `notices:<공지 id>`로 구별합니다. 메모·공지 API 응답에 `resourceId`를 붙였습니다. 기존 메모와 주소(`/api/notes`, `/api/notes/:id`), 화면 메뉴는 그대로입니다.
+- **반 공지**: 가상 공지 두 건(`src/notices-data.mjs`)을 `GET /api/notices`, `GET /api/notices/:id`로 로그인한 사람만 읽습니다. 이 경로는 쓰기(POST·PUT·PATCH·DELETE)를 405로 거부합니다.
+- **판정기 구역 규칙** (`resource_zone`): 서비스와 정확한 경로 모양으로 나눕니다. 이전 규칙(`device_registered`, `step_up_required`)은 그대로입니다.
+
+| 구역(service) | 판정기에서 허용 | 거부 |
+|---|---|---|
+| `notes` 메모 | `GET·PUT·DELETE /notes/:id` (ID 하나만) | `GET /notes` 전체 목록, `POST /notes`, PATCH, `/notes/:id/export` 같은 기능 경로 |
+| `notices` 반 공지 | `GET /notices`, `GET /notices/:id` | 모든 쓰기(누구에게나) |
+| `instructor` 강사 자료 | 없음 | 전부 |
+| 그 밖의 서비스·경로 | 없음 | 전부(기본 거부) |
+
+  쿼리 문자열이 붙은 요청과 route·path가 어긋난 요청도 거부합니다(`route_not_allowed`). 메모 ID 형식은 좁히지 않고, 주인 비교는 API에서 합니다. `aleph.config.json`의 `allowedRoutes`에는 판정기가 허용하는 경로 다섯 개만 적었습니다.
+- **API 재확인**: 메모 API는 검증된 사용자와 저장된 `owner_id`를 다시 대조해 남의 메모·없는 메모를 404로 거부합니다. 강사 공지 수정은 판정기가 아니라 서버 관리 경로 `PUT /api/admin/notices/:id`에서만 받습니다. 여기서는 요청 본문·화면 메뉴의 `role`이 아니라 서버 설정 `INSTRUCTOR_USER_IDS`(Vercel 환경 변수, 강사 사용자 번호를 쉼표로)로만 강사를 확인합니다. 학생·심판 시험 계정은 403입니다. 공지는 아직 읽기 전용 가상 자료라, 강사라도 저장하지 않고 501로 알립니다. 거부 사유는 `거부: not_owner_or_missing`처럼 짧게 서버 로그에 남기고, 토큰·본문은 남기지 않습니다.
+- `aleph.config.json`의 `step`은 8입니다.
+
+### 참고한 실제 사고
+
+펠로톤 API가 비공개로 설정한 회원 정보까지 내준 사고. 화면 메뉴로 숨기는 것이 아니라 API와 판정기가 구역마다 직접 거부합니다.
+
+### 다시 실행하는 방법
+
+1. `npm run decider:test` → 네 줄 모두 통과(정상 메모 읽기 allow, 미등록 기기 deny, 복합 이상 step_up, 재확인 allow)
+2. `npm run bundle` → 자기 점검의 `zone_own_note_read`는 allow, `zone_note_list`·`zone_notice_write`·`zone_instructor`는 deny
+3. 배포 뒤 확인: A 로그인으로 내 메모는 그대로 보이고, B 로그인으로 A 메모 id를 `/api/notes/<id>`에 직접 부르면 404, `/api/notices/notice-1`에 PUT하면 405, `/api/admin/notices/notice-1`에 학생 계정으로 PUT하면 403
+
+### 제출 전 직접 확인할 것
+
+- 다른 구역 요청이 API에서 거부되는가? (남의 메모 404, 공지 쓰기 405, 관리 경로 403)
+- 본인 정상 요청은 유지되는가? (내 메모 읽기·추가·수정·삭제, 공지 읽기)
+

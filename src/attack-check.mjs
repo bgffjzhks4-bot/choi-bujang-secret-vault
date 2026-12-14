@@ -56,6 +56,13 @@ export async function runAttackChecks(config) {
   });
   const remove = await probe(new URL(`/api/notes/${sampleId}`, app), { method: 'DELETE' });
   const staticFile = await probe(new URL('/data.json', app));
+  // 8단계: 다른 구역 직접 API 요청(메뉴 우회). 로그인 없이·위조 토큰으로 보냅니다.
+  const noticeWrite = config.step >= 8 ? await probe(new URL('/api/notices/notice-1', app), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${forged}` },
+    body: JSON.stringify({ title: '점검', role: 'instructor' }) }) : null;
+  const adminWrite = config.step >= 8 ? await probe(new URL('/api/admin/notices/notice-1', app), {
+    method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${forged}` },
+    body: JSON.stringify({ title: '점검', role: 'instructor' }) }) : null;
   // 직접 Data API: 공개용 anon(publishable) 키만으로 notes 표를 읽어 봅니다. 권한이 없어야 합니다.
   const publishable = 'sb_publishable_hxdNyTlcSQuLyk_xjdMiDQ_83yzeKbb';
   const restUrl = typeof config.originalApiUrl === 'string' && config.originalApiUrl.startsWith('https://')
@@ -80,6 +87,10 @@ export async function runAttackChecks(config) {
   let suspiciousResult = '미실행';
   let reverifiedResult = '미실행';
   let forgedSourceResult = '미실행';
+  let zoneOwnNote = '미실행';
+  let zoneNoteList = '미실행';
+  let zoneNoticeWrite = '미실행';
+  let zoneInstructor = '미실행';
   if (config.step >= 6) {
     try {
       const { decide } = await import('./decider.mjs');
@@ -94,6 +105,14 @@ export async function runAttackChecks(config) {
           stepUp: { verified: true, authAgeSeconds: 60 } }));
         forgedSourceResult = showDecision(await decide({ ...suspicious, requestId: crypto.randomUUID(),
           signals: { ...suspicious.signals, source: 'client_header' } }));
+      }
+      if (config.step >= 8) {
+        const zoned = (method, path, route, service = 'notes') => decide({ ...normal,
+          requestId: crypto.randomUUID(), service, method, path, route });
+        zoneOwnNote = showDecision(await zoned('GET', '/notes/demo', 'GET /notes/:id'));
+        zoneNoteList = showDecision(await zoned('GET', '/notes', 'GET /notes'));
+        zoneNoticeWrite = showDecision(await zoned('PUT', '/notices/notice-1', 'PUT /notices/:id', 'notices'));
+        zoneInstructor = showDecision(await zoned('GET', '/instructor/x', 'GET /instructor/:id', 'instructor'));
       }
     } catch (error) {
       registered = unregistered = suspiciousResult = reverifiedResult = forgedSourceResult
@@ -135,6 +154,24 @@ export async function runAttackChecks(config) {
         observed: forgedSourceResult },
       { attackId: 'relogin_live_block', expected: '실제 자료실에서 다시 로그인 전 자료 차단, 새 로그인 뒤 허용',
         observed: '미실행: 실제 경로의 접속 정보는 source none이라 제공 엔진 환경에서만 실측 가능' },
+    );
+  }
+  if (config.step >= 8) {
+    // 제출 묶음은 점검 20개까지라, 8단계부터는 같은 내용을 다시 보는 두 줄을 뺍니다.
+    //  - registered_device_request: zone_own_note_read가 같은 '등록 기기 정상 읽기 allow'를 봅니다.
+    //  - login_a_note_crud: 비밀번호가 필요해 원래 미실행인 줄입니다(README의 직접 확인으로 대신).
+    for (const id of ['registered_device_request', 'login_a_note_crud']) {
+      checks.splice(checks.findIndex(item => item.attackId === id), 1);
+    }
+    checks.push(
+      { attackId: 'zone_own_note_read', expected: '판정기: 내 메모 한 건 읽기(GET /notes/:id)는 allow', observed: zoneOwnNote },
+      { attackId: 'zone_note_list', expected: '판정기: ID 없는 메모 전체 목록(GET /notes)은 deny', observed: zoneNoteList },
+      { attackId: 'zone_notice_write', expected: '판정기: 반 공지 쓰기(PUT /notices/:id)는 누구든 deny', observed: zoneNoticeWrite },
+      { attackId: 'zone_instructor', expected: '판정기: 강사 자료는 모두 deny', observed: zoneInstructor },
+      { attackId: 'api_notice_write', expected: '공지 읽기 경로에 PUT(본문 role 포함) 시 405 거부',
+        observed: describe(noticeWrite) },
+      { attackId: 'api_admin_notice_forged', expected: '관리 경로에 위조 토큰+본문 role로 공지 수정 시 401/403 거부',
+        observed: describe(adminWrite) },
     );
   }
   return checks;
