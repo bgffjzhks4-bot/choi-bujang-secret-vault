@@ -77,20 +77,31 @@ export async function runAttackChecks(config) {
   // 6단계: 로컬 판정기(src/decider.mjs)에 가상 요청을 실제로 넣어 본 결과입니다. 반 엔진·심판 판정이 아닙니다.
   let registered = '미실행';
   let unregistered = '미실행';
+  let suspiciousResult = '미실행';
+  let reverifiedResult = '미실행';
+  let forgedSourceResult = '미실행';
   if (config.step >= 6) {
     try {
       const { decide } = await import('./decider.mjs');
       const { fixtureRequests } = await import('../scripts/fixture-7.mjs');
-      const { normal } = fixtureRequests();
+      const { normal, suspicious } = fixtureRequests();
       const showDecision = r => `로컬 판정기 ${r?.decision ?? '응답 없음'} (${r?.reasonCode ?? '-'})`;
       registered = showDecision(await decide(normal));
       unregistered = showDecision(await decide({ ...normal, requestId: crypto.randomUUID(), deviceRegistered: false }));
+      if (config.step >= 7) {
+        suspiciousResult = showDecision(await decide(suspicious));
+        reverifiedResult = showDecision(await decide({ ...suspicious, requestId: crypto.randomUUID(),
+          stepUp: { verified: true, authAgeSeconds: 60 } }));
+        forgedSourceResult = showDecision(await decide({ ...suspicious, requestId: crypto.randomUUID(),
+          signals: { ...suspicious.signals, source: 'client_header' } }));
+      }
     } catch (error) {
-      registered = unregistered = `실행 실패 (${error?.name ?? 'error'})`;
+      registered = unregistered = suspiciousResult = reverifiedResult = forgedSourceResult
+        = `실행 실패 (${error?.name ?? 'error'})`;
     }
   }
 
-  return [
+  const checks = [
     { attackId: 'anonymous_note_list', expected: '로그인 없이 메모 목록 요청 시 401/403 JSON 오류',
       observed: describe(list) },
     { attackId: 'forged_token_note_list', expected: '서명이 위조된 토큰으로 목록 요청 시 401/403 거부',
@@ -114,4 +125,17 @@ export async function runAttackChecks(config) {
     { attackId: 'unregistered_device_request', expected: '미등록 기기의 가상 판정 요청은 deny (device_not_registered)',
       observed: unregistered },
   ];
+  if (config.step >= 7) {
+    checks.push(
+      { attackId: 'unusual_access_step_up', expected: '새벽·처음 보는 네트워크·대량 요청이 겹친 가상 사건은 step_up (step_up_required)',
+        observed: suspiciousResult },
+      { attackId: 'reverified_access_allow', expected: '같은 사건이라도 5분 안에 다시 로그인했으면 allow',
+        observed: reverifiedResult },
+      { attackId: 'forged_signal_source', expected: '출처가 client_header인 위조 접속 정보는 신뢰하지 않음 (지역·시각·네트워크 무시)',
+        observed: forgedSourceResult },
+      { attackId: 'relogin_live_block', expected: '실제 자료실에서 다시 로그인 전 자료 차단, 새 로그인 뒤 허용',
+        observed: '미실행: 실제 경로의 접속 정보는 source none이라 제공 엔진 환경에서만 실측 가능' },
+    );
+  }
+  return checks;
 }
