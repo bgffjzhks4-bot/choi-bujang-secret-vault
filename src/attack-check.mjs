@@ -191,5 +191,44 @@ export async function runAttackChecks(config) {
     checks.push({ attackId: 'detect_burst_read',
       expected: '같은 가명 사용자의 10분 안 GET 121건은 propose_revocation(burst_read), 120건은 observe', observed });
   }
+  if (config.step >= 11) {
+    // 11단계: 서버의 기기 서명 확인(src/device-auth.mjs)에 실제로 서명한 요청과 조작한 요청을 넣어 본 결과입니다.
+    // 시험용 키는 이 점검 안에서만 만들고 버립니다. 실제 서버 비밀키는 쓰지 않습니다(시험용 값으로 잠깐 대체).
+    let observed = '미실행';
+    const savedSecret = process.env.SUPABASE_SECRET_KEY;
+    try {
+      process.env.SUPABASE_SECRET_KEY = 'attack-check-local-only';
+      const { createHash } = await import('node:crypto');
+      const { checkDevice, deviceIdOf, issueGrant } = await import('./device-auth.mjs');
+      const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign', 'verify']);
+      const pub = await crypto.subtle.exportKey('jwk', kp.publicKey);
+      const deviceId = deviceIdOf(pub);
+      const userId = '00000000-0000-4000-8000-0000000000aa';
+      const body = JSON.stringify({ title: '점검', body: '점검' });
+      const at = Date.now();
+      const message = ['aleph-device-v1', 'PUT', '/api/notes/demo',
+        createHash('sha256').update(body).digest('hex'), String(at), deviceId].join('\n');
+      const signature = Buffer.from(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, kp.privateKey,
+        new TextEncoder().encode(message))).toString('base64url');
+      const headers = { 'x-device-key': Buffer.from(JSON.stringify(pub)).toString('base64url'),
+        'x-device-grant': issueGrant(userId, deviceId).grant, 'x-device-time': String(at), 'x-device-signature': signature };
+      const login = { userId };
+      const r = req => { const out = checkDevice(req, login); return out.ok ? '통과' : out.error; };
+      observed = [
+        `정상 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers })}`,
+        `서명 없음 ${r({ method: 'PUT', url: '/api/notes/demo', body: JSON.parse(body), headers: {} })}`,
+        `경로 변경 ${r({ method: 'PUT', url: '/api/notes/other', body: JSON.parse(body), headers })}`,
+        `본문 변경 ${r({ method: 'PUT', url: '/api/notes/demo', body: { title: '점검', body: '변조' }, headers })}`,
+      ].join(' · ');
+    } catch (error) {
+      observed = `실행 실패 (${error?.name ?? 'error'})`;
+    } finally {
+      if (savedSecret === undefined) delete process.env.SUPABASE_SECRET_KEY; else process.env.SUPABASE_SECRET_KEY = savedSecret;
+    }
+    // 제출 묶음은 점검 20개까지라, reverified_access_allow 자리를 이 점검으로 바꿉니다(7단계 재확인은 decider:test가 계속 시험).
+    checks.splice(checks.findIndex(item => item.attackId === 'reverified_access_allow'), 1);
+    checks.push({ attackId: 'device_signature_tamper',
+      expected: '승인 기기 서명 요청만 통과, 서명 없음·서명 뒤 경로 변경·본문 변경은 거부', observed });
+  }
   return checks;
 }
