@@ -5,3 +5,5 @@ bundle-notes.json
 node_modules/
 public/aleph.json
 supabase/*.local.sql
+backup/policy/test/
+backup/policy/audit.log

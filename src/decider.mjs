@@ -15,7 +15,8 @@ export const RULE_IDS = Object.freeze(['device_registered', 'resource_zone', 'st
 //  - 쿼리 문자열로 기능을 고르지 않습니다(쿼리가 붙은 요청은 거부).
 //  - :id와 같은 깊이에 export 같은 기능 경로를 두지 않습니다. /notes/export도 :id 한 건 조회로만 다룹니다.
 const ZONE_ROUTES = Object.freeze({
-  notes: Object.freeze(['GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id']),
+  notes: Object.freeze(['GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id',
+    'POST /restore/notes/:id']), // 10단계: 메모 한 건 복원(주인·해시 대조는 API에서)
   notices: Object.freeze(['GET /notices', 'GET /notices/:id']),
   instructor: Object.freeze([]),
 });

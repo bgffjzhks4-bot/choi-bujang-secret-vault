@@ -1,0 +1,12 @@
+{
+  "version": "policy-2026-12-14-fb448988",
+  "createdAt": "2026-12-14T16:13:10.461Z",
+  "files": {
+    "decider.mjs": "7610c83036e34d254aad17db4750a710d932cd25597f0003807d389cb3cfb23b",
+    "allowedRoutes.json": "1c97d10ec7e56a589f0a77c411c70f0f75f9d076047d15a5c4eaaf134fba13b1",
+    "db/step4-rls.sql": "10272306357be67192532329ac3584f72448252edcd4b99a8ea22ae8cec44f59",
+    "db/step5-revoke.sql": "0413ff250e7500941dadb77b0f383c022138bae75250bd782adf1415c4f3ac10",
+    "db/step10-backup.sql": "f8959a6f99b8bb711783bc64ac435a2123393db0ad7453be30c3a6d260a3504c"
+  },
+  "manifestSha256": "aa3338e2866cb063e207db4261e0c6acc1b1430e49c407fe3661eeaf28bf8d14"
+}
