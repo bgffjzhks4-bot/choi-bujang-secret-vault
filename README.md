@@ -252,3 +252,70 @@ MGM 리조트가 헬프데스크 전화 사칭에 뚫린 사고. 로그인 자�
 - 10분 안 121건 이상 폭주만 회수 제안을 내는가? (120건 이하·느린 조회·여러 사용자 섞임은 observe)
 - 정상 기기는 유지되는가? (탐지기는 제안만 하고 기기 권한을 바꾸지 않음)
 
+## 10단계: 백업에서 자료실을 되살립니다
+
+### 안전 정책 사본과 차이 보기 (제작 1)
+
+1~9단계 접근 규칙을 **안전 정책**으로 정했습니다: `src/decider.mjs`, `aleph.config.json`의 `allowedRoutes`, DB 접근 정책(`supabase/step4-rls.sql`, `step5-revoke.sql`, `step10-backup.sql`). `scripts/policy-backup.mjs`가 운영 파일은 **읽기만** 하고 사본을 다룹니다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `node scripts/policy-backup.mjs snapshot` | 검증 사본 `backup/policy/verified/`와 파일별 SHA-256, 목록 해시(`manifest.json`)를 만들고 바로 다시 읽어 검증 |
+| `node scripts/policy-backup.mjs simulate` | 시험 사본 `backup/policy/test/`를 만들고 메모 구역 규칙 한 줄에 `GET /notes`(전체 목록)를 일부러 끼워 침공을 흉내 냄 |
+| `node scripts/policy-backup.mjs diff` | 검증 사본과 시험 사본의 **다른 줄만** 보여 줌 |
+
+사본이나 목록이 없거나 해시가 하나라도 맞지 않으면 `중단:`을 출력하고 아무것도 바꾸지 않습니다. 커밋된 검증 사본 버전은 `backup/policy/verified/manifest.json`의 `version`입니다.
+
+### 시험 정책 되돌리기 (제작 2)
+
+1. `node scripts/policy-backup.mjs restore` → **미리보기**: 복원할 버전, 바뀔 파일과 줄, 보존할 항목(다른 서비스 규칙 `other-service-rules.json`, 감사 기록 `backup/policy/audit.log`)만 보여 주고 멈춥니다.
+2. `node scripts/policy-backup.mjs restore --yes` → 검증 사본과 **다른 파일만** 되돌리고, 시험 사본 판정기로 다시 판정합니다. 감사 기록에는 덧붙이기만 합니다.
+
+실행 결과(이 저장소에서 실제로 돌린 것):
+
+```
+변경 범위: decider.mjs
+  - 18: notes: Object.freeze(['GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id',
+  + 18: notes: Object.freeze(['GET /notes', 'GET /notes/:id', 'PUT /notes/:id', 'DELETE /notes/:id',
+재확인 · B가 ID 없는 전체 목록으로 A 자료 요청: deny (route_not_allowed)   ← 변조 상태에선 allow였음
+재확인 · A의 내 메모 한 건 읽기: allow (approved)
+```
+
+검증 사본의 해시를 일부러 틀리게 하면 `중단: 검증 사본 해시가 맞지 않습니다`로 멈추는 것도 확인했습니다.
+
+### 메모 한 건 복원 (제작 3)
+
+- **복원 대상**: 시험 계정 B의 가상 메모 「B의 시험 메모」 한 건. note_id: `c2ccd93a-4033-4521-a06b-1416091d22a4` (사본 내용 해시 `373cb314…c3edcb`)
+- **서비스·경로**: 메모 서비스(`notes`) · `POST /api/restore/notes/:id` (`aleph.config.json`의 `restoreRoute`). 판정기 메모 구역에도 `POST /restore/notes/:id`를 넣었습니다.
+- **비공개 사본**: Supabase 표 `notes_backup`(공개 역할 권한 없음, service_role만)에 침해 전 B 메모 한 건의 ID·소유자·제목·내용·내용 해시(`sha256(제목 + 줄바꿈 + 내용)`)를 넣습니다. 만드는 SQL은 `supabase/step10-backup.sql`입니다(이메일·비밀값 없음).
+- **복원 절차** (`api/restore/notes/[id].js`): 로그인한 사람의 검증된 ID가 사본의 소유자와 같을 때만(B는 B 메모만) → 사본 해시를 다시 계산해 다르면 409로 중단 → 지금 행이 있으면 내용만 되돌리고, 지워졌으면 같은 ID·소유자로 다시 넣음 → 다시 읽어 **ID·소유자·내용 해시가 사본과 같은지** 대조 → 결과를 `restore_audit`에 한 줄 덧붙임. 다른 메모와 감사 기록은 건드리지 않습니다. 토큰·본문은 기록하지 않습니다.
+
+### 복구 뒤 다시 실행할 순서 (제작 4)
+
+결과를 꾸미지 않기 위해, 이 저장소에서 실제로 돌린 것만 「실행함」으로 적습니다.
+
+| 순서 | 확인 | 정상·거부 기대 | 상태 |
+|---|---|---|---|
+| 1 | `node scripts/policy-backup.mjs diff` | 바뀐 정책 파일 없음 | 실행함(복원 뒤 「바뀐 정책 파일이 없습니다」) |
+| 2 | 정책 복원 재판정 | B 전체 목록 deny, A 한 건 allow | 실행함(위 결과) |
+| 3 | `npm run decider:test` (6~8단계) | 정상 allow, 미등록 기기 deny, 복합 이상 step_up, 재확인 allow | 실행함(4줄 통과) |
+| 4 | `npm run fixture:7` (7단계) | 정상 allow, 복합 이상 step_up | 실행함 |
+| 5 | `npm run detect:test` (9단계) | 121건 이상만 propose_revocation | 실행함(6줄 통과) |
+| 6 | SQL `[B]`~`[D]` 실행, 사본 다시 읽기 | B 메모 `same = true` | 실행함(2026-12-15, `same = true`, DB 해시와 Node 해시 일치) |
+| 7 | B로 로그인 → B 메모 수정·삭제 → `POST /api/restore/notes/<B 메모 id>` | 200, ID·소유자·내용 해시가 사본과 같음 | 미실행 |
+| 8 | A가 같은 복원 경로 호출 | 404 (남의 사본 복원 불가) | 미실행 |
+| 9 | 1~5단계 공개 점검: 무로그인 목록·추가·삭제 401, `/data.json` 404, 화면에 키 없음, anon 직접 조회 거부 | 거부 | 미실행(`npm run bundle`을 사이트에 접속되는 곳에서 실행해야 함) |
+| 10 | 4·8단계 API: B로 A 메모 id 직접 조회 404, 공지 쓰기 405, 관리 경로 학생 403 | 거부 | 미실행 |
+| 11 | A 정상 사용: 내 메모 읽기·추가·수정·삭제, 공지 읽기 | 성공 | 미실행 |
+
+- `aleph.config.json`의 `step`은 10입니다.
+
+### 참고한 실제 사고
+
+깃랩 데이터베이스 삭제와 작동하지 않던 백업. 백업은 만들어 두는 것만으로는 부족해서, 복원 전에 사본을 다시 읽어 해시로 검증하고 복원 뒤 금지·정상 요청을 다시 확인합니다.
+
+### 제출 전 직접 확인할 것
+
+- 사전 백업을 다시 읽어 검증했는가? (정책: snapshot 직후·복원 전마다 해시 재검증 / 메모: SQL `[D]`로 사본을 다시 읽어 `same = true` 확인, 복원 경로도 매번 해시 재계산)
+- 복구 뒤 정상 사용과 금지 요청을 재시험했는가? (위 표의 실행함·미실행 그대로)
+
